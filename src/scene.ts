@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
-import { createGameState } from "./game-state.ts";
+import { addSkillXp, createGameState, totalLevel, xpProgress } from "./game-state.ts";
+import { loadGame, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
@@ -53,7 +54,7 @@ export function startGame(root: HTMLElement): void {
   labels.domElement.style.pointerEvents = "none";
   root.appendChild(labels.domElement);
 
-  const state = createGameState();
+  const state = loadGame() ?? createGameState();
   const ui = createUi(root, state);
   const dialog = createDialog(root);
   const talked = new Set<string>();
@@ -90,6 +91,7 @@ export function startGame(root: HTMLElement): void {
   scene.add(town.group, field.group);
 
   const player = createPlayer();
+  player.position.set(state.x, 0, state.z);
   scene.add(player.group);
 
   const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles];
@@ -225,7 +227,6 @@ export function startGame(root: HTMLElement): void {
   let castEnds = 0;
   const cooldowns = [0, 0, 0, 0, 0];
   const lastBump = { value: 0 };
-  const skillXp = { swordsman: 0, mage: 0, warlock: 0, druid: 0, warrior: 0, tank: 0 };
 
   const syncKeys = (): void => {
     keys.x = Number(pressed.has("KeyD")) - Number(pressed.has("KeyA"));
@@ -340,30 +341,20 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     state.gold += 3;
-    state.xp += 12;
     if (slot === 1) {
-      skillXp.swordsman += 10;
-      skillXp.warrior += 4;
+      addSkillXp(state, "swordsman", 10);
+      addSkillXp(state, "warrior", 4);
     } else if (slot === 2) {
-      skillXp.mage += 12;
+      addSkillXp(state, "mage", 12);
     } else if (slot === 3) {
-      skillXp.warlock += 12;
+      addSkillXp(state, "warlock", 12);
     } else if (slot === 4) {
-      skillXp.druid += 12;
+      addSkillXp(state, "druid", 12);
     }
     floatText("+3 gold", "gold", enemy.group.position.x, enemy.group.position.z);
-    if (state.xp >= state.xpToNext) {
-      state.xp -= state.xpToNext;
-      state.level += 1;
-      state.xpToNext = Math.floor(40 * state.level ** 1.6);
-      state.maxHp += 6;
-      state.hp = state.maxHp;
-      state.maxMp += 3;
-      state.mp = state.maxMp;
-      levelBanner.textContent = `Level ${state.level}`;
-      levelBanner.classList.add("visible");
-      window.setTimeout(() => levelBanner.classList.remove("visible"), 1800);
-    }
+    levelBanner.textContent = `Total level ${totalLevel(state)}`;
+    levelBanner.classList.add("visible");
+    window.setTimeout(() => levelBanner.classList.remove("visible"), 1200);
     shakeUntil = clock.elapsedTime + 0.18;
     autoAttack = false;
     clearTarget();
@@ -594,14 +585,18 @@ export function startGame(root: HTMLElement): void {
     player.update(dt, keys, camera, obstacles);
     town.update(time, dt);
     field.update(time, dt);
+    ui.refreshSkills(state);
+    if (Math.floor(time) !== Math.floor(time - rawDt)) {
+      saveGame(state);
+    }
     ui.update(player.position.x, player.position.z, {
       hp: state.hp,
       maxHp: state.maxHp,
       mp: state.mp,
       maxMp: state.maxMp,
       gold: state.gold,
-      totalLevel: state.level,
-      xpRatio: state.xp / state.xpToNext,
+      totalLevel: totalLevel(state),
+      xpRatio: xpProgress(state.skillXp.swordsman).ratio,
       cooldowns: cooldowns.map((ready) => Math.max(0, ready - time)),
       mana: state.mp,
     });
@@ -616,7 +611,7 @@ export function startGame(root: HTMLElement): void {
       const bump = murkletBump(enemy, { x: player.position.x, z: player.position.z }, time, lastBump);
       if (bump > 0) {
         state.hp = Math.max(0, state.hp - bump);
-        skillXp.tank += 3;
+        addSkillXp(state, "tank", 3);
         ui.flashDamage();
         floatText(String(bump), "damage", player.position.x, player.position.z);
         if (state.hp <= 0) {
@@ -689,6 +684,8 @@ export function startGame(root: HTMLElement): void {
     debug.lastPathMs = lastPathMs;
     debug.target = currentTarget?.name ?? null;
     debug.armedSlot = armedSlot;
+    state.x = player.position.x;
+    state.z = player.position.z;
     debug.hp = state.hp;
     debug.enemyHp = enemies.find((enemy) => enemy.alive)?.hp ?? 0;
 

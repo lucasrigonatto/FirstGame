@@ -1,5 +1,5 @@
 import { TOWN_NPCS } from "./npc.ts";
-import type { GameState } from "./game-state.ts";
+import { SKILL_DEFS, xpProgress, type GameState } from "./game-state.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
   GATE_Z,
@@ -28,6 +28,7 @@ export type HudState = {
 export type UiHandle = {
   update: (playerX: number, playerZ: number, hud?: HudState) => void;
   toggleSkills: () => void;
+  refreshSkills: (state: GameState) => void;
   setTarget: (target: TargetView) => void;
   setArmedSlot: (slot: number | null) => void;
   onSkillClick: (handler: (slot: number) => void) => void;
@@ -53,7 +54,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     <div class="vitals">
       <div class="portrait">Y</div>
       <div class="vitals-body">
-        <div class="vitals-name">You · Lv ${state.level}</div>
+        <div class="vitals-name">You · Lv 14</div>
         <div class="bar hp-bar"><div class="bar-fill"></div><span></span></div>
         <div class="bar mp-bar"><div class="bar-fill"></div><span></span></div>
         <div class="bar xp-thin"><div class="bar-fill"></div></div>
@@ -80,10 +81,13 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
 
   const grid = hud.querySelector(".skills-grid");
   if (grid) {
-    for (const skill of state.skills) {
+    for (const skill of SKILL_DEFS) {
+      const progress = xpProgress(state.skillXp[skill.id]);
       const card = document.createElement("div");
       card.className = "skill-card";
-      card.innerHTML = `<strong>${skill.name}</strong><span>Lv ${skill.level}</span><div class="skill-bar"><div style="width:0%"></div></div>`;
+      card.dataset.skill = skill.id;
+      card.title = `${progress.need - progress.into} XP to next`;
+      card.innerHTML = `<strong>${skill.name}</strong><span>Lv ${progress.level}</span><div class="skill-bar"><div style="width:${progress.ratio * 100}%"></div></div>`;
       grid.appendChild(card);
     }
   }
@@ -187,6 +191,24 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     },
     toggleSkills: () => {
       panel?.classList.toggle("hidden");
+    },
+    refreshSkills: (next) => {
+      const total = hud.querySelector(".skills-total");
+      if (total) {
+        const sum = SKILL_DEFS.reduce((value, skill) => value + xpProgress(next.skillXp[skill.id]).level, 0);
+        total.textContent = `Total level ${sum}`;
+      }
+      for (const skill of SKILL_DEFS) {
+        const card = hud.querySelector(`[data-skill="${skill.id}"]`);
+        const progress = xpProgress(next.skillXp[skill.id]);
+        const level = card?.querySelector("span");
+        const fill = card?.querySelector(".skill-bar > div");
+        if (level) level.textContent = `Lv ${progress.level}`;
+        if (fill instanceof HTMLElement) fill.style.width = `${progress.ratio * 100}%`;
+        if (card instanceof HTMLElement) {
+          card.title = `${Math.max(0, progress.need - progress.into)} XP to next`;
+        }
+      }
     },
     setTarget: (target) => {
       if (!targetFrame || !targetName || !targetHp || !targetHpFill || !targetHpText) {

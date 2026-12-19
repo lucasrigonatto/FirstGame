@@ -4,31 +4,30 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part D — HUD rework**
+**Phase 3 Part E — skills 1-999 and local save**
 
-Parts E-H are not started yet.
+Parts F-H are not started yet.
 
 ## What was just done
 
-- Removed the corner HP/MP orbs.
-- Added a bottom-left vitals panel with portrait, name, total level, HP, MP, and a thin XP bar.
-- Bars lerp toward the current values. Damage flashes the panel. Low HP pulses.
-- Hotbar stays bottom-center with cooldown sweep, mana dim, and armed glow.
-- Minimap and target frame stay in place.
+- Added 9 combat skills and 5 life skills, each from level 1 to 999.
+- Level is derived from XP. The curve is documented in `docs/SKILLS.md`.
+- Power Slash trains Swordsman and a smaller Warrior share. Taking hits trains Tank.
+- K panel shows all 14 skills, level, progress, and total level.
+- Save uses versioned `localStorage`. A corrupt save starts a new game.
 
 ## What is next
 
-Part E: skills 1-999 and local save.
+Part F: inventory and gathering.
 
 ## Known bugs / limits
 
-- Skills panel still shows the temporary 5-skill list until Part E.
-- Gathering, inventory, food, and save are not in yet.
+- Inventory, gathering, food, and potions are not in yet.
 
 ## Questions for Appa
 
-- None for Part D.
+- None for Part E.
 
 ## Notes for Appa
 
-- Game language is English only.
+- Skill list is in `docs/SKILLS.md`.
