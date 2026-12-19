@@ -4,40 +4,42 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 6 in progress — Parts A-B landed; Parts C-J still open**
+**Phase 6 in progress — Parts A-C landed; Parts D-J still open**
 
 Keep: yellow route line, English only, no quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Part B: Havenbrook walls moved out to 34. Houses, chapel, stable, extra stalls, streets, lanterns, gardens, laundry, crates, and a cart were added.
-- New townsfolk: Baker Sefa, Stable Hand Oren, Keeper Hilda, and Pip, who walks a plaza loop.
+- Part C: taller walls, crenellations, corner towers, gate frames, torches, banners, and a guard post.
+- West gate opens onto a dirt path toward the cliff.
+- Murklets are pushed back outside the town walls.
 
 ## Part commits
 
 - Phase 6 A `b4e70cc` map foundation
-- Phase 6 B this commit
+- Phase 6 B `66d3d78` town
+- Phase 6 C this commit
 
 ## Performance
 
 - Before expansion: FPS 148, draws 459.
-- After Part A: FPS 136, draws 410.
-- After Part B, town: FPS 100, draws 756. Still above 60. Draw calls rose and will be merged in Part I if later parts drop further.
+- After Part C: town FPS 74, draws 608-813 depending on view. West gate view FPS 114, draws 623.
+- Path through the south gate: 3.2ms. Path toward the west gate: 6.6ms.
 
 ## Acceptance notes
 
-- Baker Sefa dialog opened after pathing. Path time 1.8ms.
-- Path toward the chapel computed in 1.5ms.
-- Pip, Sefa, Oren, and Hilda appear in town.
+- Hero walked out through the south gate to z 39.8.
+- West gate screenshot showed an open passage and the dirt path.
+- Walls show crenellations and corner towers.
 
 ## Known bugs / limits
 
-- A Murklet was visible just inside the south gate. Enemy wall blocking is still loose.
+- West dirt path sits a little north of the gate center. Part D replaces it with the stone road.
 - No quests.
 
 ## Questions for Appa
 
-- Please walk the new streets and talk to Pip. Does the town feel connected?
+- Please walk out the west gate. Does the passage stay open and readable?
 
 ## Notes for Appa
 

@@ -101,11 +101,19 @@ export function buildField(): WorldBuild {
   const pathMap = makePathTexture();
   pathMap.repeat.set(1, 8);
   const path = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 52),
+    new THREE.PlaneGeometry(5.2, 40),
     new THREE.MeshStandardMaterial({ map: pathMap, roughness: 0.95, transparent: true, depthWrite: false }),
   );
   path.rotation.x = -Math.PI / 2;
-  path.position.set(0, 0.03, 46);
+  path.position.set(0, 0.03, 54);
+  const westPath = new THREE.Mesh(
+    new THREE.PlaneGeometry(28, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0xa67a45, roughness: 0.95 }),
+  );
+  westPath.rotation.x = -Math.PI / 2;
+  westPath.position.set(-48, 0.03, 8);
+  westPath.receiveShadow = true;
+  group.add(westPath);
   path.receiveShadow = true;
   group.add(path);
 

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createNameTag } from "./nametag.ts";
+import { TOWN_HALF } from "./world.ts";
 
 export type EnemyActor = {
   id: string;
@@ -152,6 +153,9 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
         wanderAngle += dt * 0.7;
         group.position.x = actor.home.x + Math.cos(wanderAngle) * 1.6;
         group.position.z = actor.home.z + Math.sin(wanderAngle * 0.8) * 1.6;
+      }
+      if (Math.abs(group.position.x) < TOWN_HALF + 0.6 && Math.abs(group.position.z) < TOWN_HALF + 0.6) {
+        group.position.z = TOWN_HALF + 1.2;
       }
       void bumpReady;
     },

@@ -11,6 +11,8 @@ import {
   GATE_HALF_WIDTH,
   GATE_Z,
   TOWN_HALF,
+  WEST_GATE_HALF,
+  WEST_GATE_X,
   type Obstacle,
   type TownBuild,
 } from "./world.ts";
@@ -257,27 +259,102 @@ function makeForge(): { group: THREE.Group; update: (time: number, dt: number) =
 function makeWalls(obstacles: Obstacle[]): THREE.Group {
   const group = new THREE.Group();
   const stone = std(0xb7aa98, 0.86);
-  const wallH = 2.4;
-  const thick = 0.7;
+  const wallH = 4.2;
+  const thick = 0.9;
   const half = TOWN_HALF;
 
   const segments: Array<[number, number, number, number]> = [
     [0, -half, half * 2 + thick, thick],
-    [-half, 0, thick, half * 2 + thick],
     [half, 0, thick, half * 2 + thick],
     [-(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],
     [(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],
+    [WEST_GATE_X, -(half + WEST_GATE_HALF) / 2, thick, half - WEST_GATE_HALF],
+    [WEST_GATE_X, (half + WEST_GATE_HALF) / 2, thick, half - WEST_GATE_HALF],
   ];
 
   for (const [x, z, w, d] of segments) {
     group.add(box(w, wallH, d, stone, x, wallH / 2, z));
+    group.add(box(w * 0.98, 0.18, Math.max(d, 1.1), std(0x9a8f80), x, wallH + 0.05, z));
     addAabb(obstacles, x, z, w, d);
   }
 
-  group.add(box(1.4, 3.6, 1.4, stone, -GATE_HALF_WIDTH - 0.4, 1.8, GATE_Z));
-  group.add(box(1.4, 3.6, 1.4, stone, GATE_HALF_WIDTH + 0.4, 1.8, GATE_Z));
-  addAabb(obstacles, -GATE_HALF_WIDTH - 0.4, GATE_Z, 1.4, 1.4);
-  addAabb(obstacles, GATE_HALF_WIDTH + 0.4, GATE_Z, 1.4, 1.4);
+  const merlonGeo = new THREE.BoxGeometry(0.55, 0.7, 0.55);
+  const merlons = new THREE.InstancedMesh(merlonGeo, stone, 180);
+  const dummy = new THREE.Object3D();
+  let merlonCount = 0;
+  const placeMerlon = (x: number, z: number): void => {
+    if (merlonCount >= 180) return;
+    dummy.position.set(x, wallH + 0.45, z);
+    dummy.updateMatrix();
+    merlons.setMatrixAt(merlonCount, dummy.matrix);
+    merlonCount += 1;
+  };
+  for (let x = -half; x <= half; x += 2.2) {
+    placeMerlon(x, -half);
+    if (Math.abs(x) > GATE_HALF_WIDTH + 0.6) placeMerlon(x, half);
+  }
+  for (let z = -half; z <= half; z += 2.2) {
+    placeMerlon(half, z);
+    if (Math.abs(z) > WEST_GATE_HALF + 0.6) placeMerlon(-half, z);
+  }
+  merlons.count = merlonCount;
+  merlons.instanceMatrix.needsUpdate = true;
+  merlons.castShadow = true;
+  group.add(merlons);
+
+  const tower = (x: number, z: number): void => {
+    group.add(box(2.4, 6.2, 2.4, stone, x, 3.1, z));
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.9, 1.8, 8), std(0x6d4a32, 0.7));
+    roof.position.set(x, 7.1, z);
+    roof.castShadow = true;
+    group.add(roof);
+    addAabb(obstacles, x, z, 2.4, 2.4);
+  };
+  tower(-half, -half);
+  tower(half, -half);
+  tower(-half, half);
+  tower(half, half);
+
+  const gateFrame = (x: number, z: number, alongX: boolean): void => {
+    if (alongX) {
+      group.add(box(0.7, 5.2, 0.7, stone, x - GATE_HALF_WIDTH - 0.2, 2.6, z));
+      group.add(box(0.7, 5.2, 0.7, stone, x + GATE_HALF_WIDTH + 0.2, 2.6, z));
+      group.add(box(GATE_HALF_WIDTH * 2 + 1.4, 0.45, 0.7, stone, x, 5.1, z));
+      for (let i = -2; i <= 2; i += 1) {
+        group.add(box(0.08, 1.6, 0.08, std(0x4a4038), x + i * 0.7, 4.1, z));
+      }
+    } else {
+      group.add(box(0.7, 5.2, 0.7, stone, x, 2.6, z - WEST_GATE_HALF - 0.2));
+      group.add(box(0.7, 5.2, 0.7, stone, x, 2.6, z + WEST_GATE_HALF + 0.2));
+      group.add(box(0.7, 0.45, WEST_GATE_HALF * 2 + 1.4, stone, x, 5.1, z));
+    }
+  };
+  gateFrame(0, GATE_Z, true);
+  gateFrame(WEST_GATE_X, 0, false);
+
+  const torch = (x: number, z: number): void => {
+    group.add(box(0.1, 1.4, 0.1, std(0x4a3424), x, 2.4, z));
+    const flame = new THREE.Mesh(
+      new THREE.SphereGeometry(0.16, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffc56a, emissive: 0xff9a3a, emissiveIntensity: 1.2 }),
+    );
+    flame.position.set(x, 3.2, z);
+    group.add(flame);
+  };
+  torch(-GATE_HALF_WIDTH - 0.2, GATE_Z - 0.8);
+  torch(GATE_HALF_WIDTH + 0.2, GATE_Z - 0.8);
+  torch(WEST_GATE_X + 0.8, -WEST_GATE_HALF - 0.2);
+  torch(WEST_GATE_X + 0.8, WEST_GATE_HALF + 0.2);
+
+  const banner = makeBanner(0x3d5f8a);
+  banner.position.set(-2.2, 4.6, GATE_Z - 0.2);
+  group.add(banner);
+  const bannerB = makeBanner(0xc44536);
+  bannerB.position.set(2.2, 4.6, GATE_Z - 0.2);
+  group.add(bannerB);
+
+  group.add(box(2.6, 2.2, 2.2, std(0x8a5a32), 6.4, 1.1, GATE_Z - 2.2));
+  addAabb(obstacles, 6.4, GATE_Z - 2.2, 2.6, 2.2);
   return group;
 }
 

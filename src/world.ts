@@ -1,6 +1,8 @@
 export const TOWN_HALF = 34;
 export const GATE_Z = 34;
 export const GATE_HALF_WIDTH = 3.4;
+export const WEST_GATE_X = -34;
+export const WEST_GATE_HALF = 2.8;
 export const PLAYER_RADIUS = 0.42;
 export const PLAYER_SPEED = 7.4;
 export const WORLD_BOUNDS = {
