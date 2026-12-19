@@ -1436,7 +1436,9 @@ export function startGame(root: HTMLElement): void {
     const time = clock.elapsedTime;
     const dt = time < hitPauseUntil ? 0 : rawDt;
     player.update(dt, keys, camera, obstacles);
-    town.update(time, dt);
+    if (Math.hypot(player.position.x, player.position.z) < 70) {
+      town.update(time, dt);
+    }
     field.update(time, dt);
     vfx.update(dt);
     for (const visual of fishVisuals.values()) {
@@ -1476,6 +1478,10 @@ export function startGame(root: HTMLElement): void {
     });
 
     for (const enemy of enemies) {
+      const far = Math.hypot(enemy.group.position.x - player.position.x, enemy.group.position.z - player.position.z) > 52;
+      if (far && enemy.alive) {
+        continue;
+      }
       enemy.update(time, dt, { x: player.position.x, z: player.position.z }, time);
       const item = registry.get(enemy.id);
       if (item) {

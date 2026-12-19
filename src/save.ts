@@ -4,7 +4,7 @@ import { clampToWorld } from "./world.ts";
 const KEY = "lumenvale-save-v1";
 
 type SaveData = {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   x: number;
   z: number;
   gold: number;
@@ -24,7 +24,7 @@ export function loadGame(): GameState {
       return fresh;
     }
     const data = JSON.parse(raw) as Partial<SaveData>;
-    if ((data.version !== 1 && data.version !== 2) || typeof data.x !== "number" || typeof data.z !== "number") {
+    if ((data.version !== 1 && data.version !== 2 && data.version !== 3) || typeof data.x !== "number" || typeof data.z !== "number") {
       return fresh;
     }
     const clamped = clampToWorld(data.x, data.z);
@@ -48,7 +48,7 @@ export function loadGame(): GameState {
 
 export function saveGame(state: GameState, inventory: unknown[] = [], equipment: unknown = {}, hotbar: unknown = []): void {
   const payload: SaveData = {
-    version: 2,
+    version: 3,
     x: state.x,
     z: state.z,
     gold: state.gold,

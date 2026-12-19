@@ -4,12 +4,13 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 6 in progress — Parts A-H landed; Parts I-J still open**
+**Phase 6 in progress — Parts A-I landed; Part J verification still open**
 
 ## What was just done
 
-- Part H: rabbits, birds, ducks, drifting cloud shadows, windmill, standing stones, and a ruined watchtower.
-- Minimap marks the windmill, stones, and tower.
+- Part I: distant enemies sleep, town updates pause when the player is far away.
+- Save version is 3. Version 1 and 2 saves still load, and positions clamp to the new bounds.
+- Spawn fixtures include town, field, pond, cliff, bridge, mountains, and cave.
 
 ## Part commits
 
@@ -20,17 +21,16 @@ Updated at every push. Appa reads this file to know where the project stands.
 - Phase 6 E `7a65130`
 - Phase 6 F `807a70a`
 - Phase 6 G `f864063`
-- Phase 6 H this commit
+- Phase 6 H `8061060`
+- Phase 6 I this commit
 
 ## Performance
 
-- Pond: FPS 127, draws 529.
-- Windmill: FPS 164, draws 74.
+- Far corner after migration: FPS 165, draws 31.
 
 ## Acceptance notes
 
-- Ducks and cloud shadows were visible at the pond.
-- Walked to the windmill at -41.8, 113.8. The watchtower was in the same view.
+- A version 2 save at 400, -200 loaded at 189, -99 with gold 44.
 
 ## Notes for Appa
 
