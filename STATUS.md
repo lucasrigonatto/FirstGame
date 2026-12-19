@@ -4,46 +4,48 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 7 in progress — Parts A and B done**
+**Phase 7 in progress — Parts A through C done**
 
 No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Part A `6b3e177`: town plaza draws 861 -> 333, FPS 102 -> 148 at `?debug=1&spawn=town`.
-- Part B: the south river is a curved spline ribbon. Banks, foam, lilies, and reeds follow the curve. The ford stays at the south road. The bridge crosses the bend. Four river fishing spots sit in the curved water. Pathfinding and the minimap were rebuilt.
+- Part A `6b3e177`: town plaza draws 861 -> 333, FPS 102 -> 148.
+- Part B `33d8eb8`: curved river, bridge at the bend, ford kept, fishing spots moved into the water.
+- Part C: wolves leash about 25 units from the den, return home, and heal. Outside the chamber only the nearest or provoked wolf aggros. Inside the chamber the grey pack aggros. The Alpha stays in the back chamber. Grey Wolf bite is 3, Alpha bite is 6. Bones and tracks get denser toward the den.
 
 ## Part commits
 
 - Phase 7 A `6b3e177`
-- Phase 7 B this commit
+- Phase 7 B `33d8eb8`
+- Phase 7 C this commit
 
 ## Performance
 
 - Town plaza after Part A: FPS 148, draws 333.
-- Riverbend sample after Part B: FPS 78, draws 367, path 0.0ms at the bridge spawn. The walk from town to the far bank reported path 2.7ms.
+- Cave sample during Part C: draws 149 at spawn.
 
 ## Acceptance notes
 
-- Walked town plaza -> bridge approach -> far bank at 13.9, 57.9. Yellow route line drew.
-- Equipped the fishing rod and fished `river-spot-3` in the curved section near the bend.
-- `treesInWater` returned 0 after moving one pine off the new channel.
-- Screenshot: `docs/screenshots/phase-7-riverbend.png`.
+- At the den mouth, only `wolf-0` left the cave. The other grey wolves stayed near home.
+- Killed that pulled wolf outside. Gold rose from 53 to 59.
+- Entered the chamber at 8, 196. All six grey wolves stacked on the hero. Alpha stayed at 8, 218.
+- Ran out to z 176. Wolves returned toward their home spots.
+- After the pulled wolf died, the next nearest wolf walked out. That is still one-at-a-time aggro.
 
 ## Not verified in a real browser
 
-- Parts C through H are not started.
-- River fishing was started; a full catch-and-cook cycle was not repeated this part.
+- A fresh level 1-3 hero with only starter gear was not used for the wolf fight. The live save was level 20+.
+- Parts D through H are not started.
 
 ## Known bugs / limits
 
-- A low-level hero can die quickly inside the wolf pack.
-- River banks are a little angular at the tightest bend.
+- Standing at the den mouth after a kill can pull the next nearest wolf.
 - No quests.
 
 ## Questions for Appa
 
-- None yet for Part B.
+- After a pulled wolf dies, should the next nearest wolf stay inside unless the hero steps closer?
 
 ## Notes for Appa
 

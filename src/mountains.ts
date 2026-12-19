@@ -67,10 +67,34 @@ export function buildMountains(): WorldBuild {
   const sign = createNameTag("Wolf Den");
   sign.position.set(8, 4.6, 184);
   group.add(sign);
-  const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5), std(0xe6dcc8));
-  bone.rotation.z = Math.PI / 2;
-  bone.position.set(6.2, 0.1, 184.5);
-  group.add(bone);
+  const boneMat = std(0xe6dcc8);
+  const trackMat = std(0x5a4634, 0.95);
+  const boneGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5);
+  const trackGeo = new THREE.CircleGeometry(0.16, 6);
+  trackGeo.rotateX(-Math.PI / 2);
+  for (let i = 0; i < 28; i += 1) {
+    const t = i / 27;
+    const z = 148 + t * 38;
+    const spread = 5.5 - t * 3.2;
+    const x = 4 + Math.sin(i * 1.7) * spread;
+    if (i % 2 === 0) {
+      const bone = new THREE.Mesh(boneGeo, boneMat);
+      bone.rotation.z = Math.PI / 2;
+      bone.rotation.y = i;
+      bone.position.set(x, 0.1, z);
+      group.add(bone);
+    } else {
+      const track = new THREE.Mesh(trackGeo, trackMat);
+      track.position.set(x + 0.4, 0.04, z);
+      group.add(track);
+    }
+  }
+  for (let i = 0; i < 16; i += 1) {
+    const bone = new THREE.Mesh(boneGeo, boneMat);
+    bone.rotation.z = Math.PI / 2;
+    bone.position.set(3 + (i % 5) * 2.2, 0.1, 190 + Math.floor(i / 5) * 6);
+    group.add(bone);
+  }
 
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 36), std(0x3a342e, 0.95));
   floor.rotation.x = -Math.PI / 2;

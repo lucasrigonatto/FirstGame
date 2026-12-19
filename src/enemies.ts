@@ -173,11 +173,28 @@ const WOLF_SPAWNS: Array<[number, number, boolean]> = [
   [8, 218, true],
 ];
 
-export function createWolves(): EnemyActor[] {
-  return WOLF_SPAWNS.map((spawn, index) => createWolf(index, spawn[0], spawn[1], spawn[2]));
+const DEN = { x: 8, z: 206 };
+const LEASH = 25;
+
+type WolfPack = {
+  wolves: EnemyActor[];
+};
+
+function inDenChamber(x: number, z: number): boolean {
+  return x > -2.2 && x < 18.2 && z > 189.5 && z < 223.2;
 }
 
-function createWolf(index: number, x: number, z: number, alpha: boolean): EnemyActor {
+function inBackChamber(x: number, z: number): boolean {
+  return inDenChamber(x, z) && z >= 212;
+}
+
+export function createWolves(): EnemyActor[] {
+  const pack: WolfPack = { wolves: [] };
+  pack.wolves = WOLF_SPAWNS.map((spawn, index) => createWolf(index, spawn[0], spawn[1], spawn[2], pack));
+  return pack.wolves;
+}
+
+function createWolf(index: number, x: number, z: number, alpha: boolean, pack: WolfPack): EnemyActor {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   const scale = alpha ? 1.35 : 1;
@@ -221,6 +238,8 @@ function createWolf(index: number, x: number, z: number, alpha: boolean): EnemyA
   let fadeIn = 0;
   let howled = false;
   let howlUntil = 0;
+  let provokedUntil = 0;
+  let returning = false;
   const setOpacity = (opacity: number): void => {
     group.traverse((child) => {
       if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
@@ -252,6 +271,7 @@ function createWolf(index: number, x: number, z: number, alpha: boolean): EnemyA
     },
     hurt: (amount, now) => {
       if (!actor.alive) return false;
+      provokedUntil = now + 8;
       actor.hp = Math.max(0, actor.hp - amount);
       const fill = hpBar.querySelector("div");
       if (fill instanceof HTMLElement) fill.style.width = `${(actor.hp / actor.maxHp) * 100}%`;
@@ -300,7 +320,33 @@ function createWolf(index: number, x: number, z: number, alpha: boolean): EnemyA
       const dx = player.x - group.position.x;
       const dz = player.z - group.position.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 11) {
+      const fromDen = Math.hypot(group.position.x - DEN.x, group.position.z - DEN.z);
+      const playerFromDen = Math.hypot(player.x - DEN.x, player.z - DEN.z);
+      const nearest = pack.wolves
+        .filter((wolf) => wolf.alive && wolf.name !== "Alpha Wolf")
+        .sort((a, b) => Math.hypot(a.group.position.x - player.x, a.group.position.z - player.z) - Math.hypot(b.group.position.x - player.x, b.group.position.z - player.z))[0];
+      const packAggro = inDenChamber(player.x, player.z);
+      const pulled = provokedUntil > now || nearest?.id === actor.id;
+      const alphaHeld = alpha && !inBackChamber(player.x, player.z);
+      if (fromDen > LEASH || playerFromDen > LEASH || alphaHeld || returning) {
+        returning = true;
+        const hx = actor.home.x - group.position.x;
+        const hz = actor.home.z - group.position.z;
+        const homeDist = Math.hypot(hx, hz);
+        if (homeDist > 0.4) {
+          group.position.x += (hx / homeDist) * 3.6 * dt;
+          group.position.z += (hz / homeDist) * 3.6 * dt;
+          group.rotation.y = Math.atan2(hx, hz);
+        } else {
+          returning = false;
+          howled = false;
+        }
+        actor.hp = Math.min(actor.maxHp, actor.hp + 10 * dt);
+        const fill = hpBar.querySelector("div");
+        if (fill instanceof HTMLElement) fill.style.width = `${(actor.hp / actor.maxHp) * 100}%`;
+        return;
+      }
+      if ((packAggro || pulled) && dist < (packAggro ? 18 : 11)) {
         if (!howled) {
           howled = true;
           howlUntil = now + 0.8;
@@ -339,7 +385,7 @@ export function murkletBump(
   }
   const dist = Math.hypot(player.x - enemy.group.position.x, player.z - enemy.group.position.z);
   const reach = enemy.name.includes("Wolf") ? 1.25 : 1.05;
-  const damage = enemy.name === "Alpha Wolf" ? 9 : enemy.name.includes("Wolf") ? 6 : 4;
+  const damage = enemy.name === "Alpha Wolf" ? 6 : enemy.name.includes("Wolf") ? 3 : 4;
   if (dist < reach && now >= lastBump.value) {
     lastBump.value = now + 1;
     return damage;

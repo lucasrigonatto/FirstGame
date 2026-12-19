@@ -65,7 +65,8 @@ type DebugApi = {
   fishSpots: () => Array<{ id: string; x: number; z: number; yieldLeft: number }>;
   setYield: (id: string, value: number) => void;
   treesInWater: () => number;
-  fishing: () => boolean;
+    fishing: () => boolean;
+    wolves: () => Array<{ id: string; name: string; x: number; z: number; hp: number; alive: boolean }>;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -1371,6 +1372,14 @@ export function startGame(root: HTMLElement): void {
     },
     treesInWater: () => nodes.filter((node) => node.kind === "tree" && (distToRiver(node.x, node.z) < 4.2 || Math.hypot(node.x - 16.5, node.z - 64) < 6.1)).length,
     fishing: () => fishingRig.active(),
+    wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
+      id: enemy.id,
+      name: enemy.name,
+      x: enemy.group.position.x,
+      z: enemy.group.position.z,
+      hp: enemy.hp,
+      alive: enemy.alive,
+    })),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
       if (hostile) {
@@ -1480,7 +1489,7 @@ export function startGame(root: HTMLElement): void {
 
     for (const enemy of enemies) {
       const far = Math.hypot(enemy.group.position.x - player.position.x, enemy.group.position.z - player.position.z) > 52;
-      if (far && enemy.alive) {
+      if (far && enemy.alive && !enemy.name.includes("Wolf")) {
         continue;
       }
       enemy.update(time, dt, { x: player.position.x, z: player.position.z }, time);
