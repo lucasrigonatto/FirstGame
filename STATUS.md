@@ -4,34 +4,34 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part B — NPC dialog and Elder Rowan tutorial**
+**Phase 3 Part C — combat minimum**
 
-Parts C-H are not started yet.
+Parts D-H are not started yet.
 
 ## What was just done
 
-- Clicking a friendly NPC paths to them and opens a bottom-center dialog.
-- Dialogs use a portrait initial, typewriter text, Continue, click, Space, and Esc.
-- Walking away or clicking the ground closes the dialog.
-- Elder Rowan has a 10-line English tutorial and shorter repeat lines.
-- Mira, Torren, Lila, Pim, and Guard Bren each have short English lines.
-- The `!` marker leaves Rowan and Torren after the first full conversation.
-- No quests were added.
+- Six Murklets spawn in the south field.
+- They hop, wander, aggro inside radius 7, chase, and bump for 4 damage on a 1s cooldown.
+- Clicking a Murklet paths into range and auto-attacks until it dies, or until the player walks away.
+- Power Slash, Flame Ritual, Ember Dart, and Binding Roots can be cast with the Part A targeting rules.
+- Kills grant gold and XP. Player death respawns by the fountain with full HP/MP.
+- Level-up shows a banner.
 
 ## What is next
 
-Part C: Murklet combat, auto-attack, and the four hotbar skills.
+Part D: HUD rework.
 
 ## Known bugs / limits
 
-- Combat is not in yet.
+- Skill XP is tracked in memory and will move into the Part E skill list.
 - HUD still uses the Phase 2 orbs until Part D.
+- Gathering, inventory, food, and save are not in yet.
 
 ## Questions for Appa
 
-- None for Part B.
+- None for Part C.
 
 ## Notes for Appa
 
-- Game language is English only.
+- First hostile is the Murklet.
 - No quests.

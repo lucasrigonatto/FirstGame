@@ -9,6 +9,7 @@ import { createPlayer } from "./player.ts";
 import { buildTown } from "./town.ts";
 import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
+import { createMurklets, murkletBump } from "./enemies.ts";
 import type { Obstacle } from "./world.ts";
 
 const YAW = Math.PI / 4;
@@ -25,8 +26,11 @@ type DebugApi = {
   armedSlot: number | null;
   clickWorld: (x: number, z: number) => void;
   clickNpc: (name: string) => void;
+  clickHostile: () => void;
   holdKey: (code: string, down: boolean) => void;
   pressSkill: (slot: number) => void;
+  hp: number;
+  enemyHp: number;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -92,6 +96,24 @@ export function startGame(root: HTMLElement): void {
   const grid = new WalkGrid();
   grid.rebuild(obstacles);
 
+  const enemies = createMurklets();
+  const enemyRoot = new THREE.Group();
+  for (const enemy of enemies) {
+    enemyRoot.add(enemy.group);
+  }
+  scene.add(enemyRoot);
+
+  const floatLayer = document.createElement("div");
+  floatLayer.className = "float-layer";
+  root.appendChild(floatLayer);
+  const castBar = document.createElement("div");
+  castBar.className = "cast-bar";
+  castBar.innerHTML = "<div></div>";
+  root.appendChild(castBar);
+  const levelBanner = document.createElement("div");
+  levelBanner.className = "level-banner";
+  root.appendChild(levelBanner);
+
   const registry = new InteractRegistry();
   for (const npc of town.npcs) {
     registry.add({
@@ -101,6 +123,18 @@ export function startGame(root: HTMLElement): void {
       object: npc.group,
       radius: 0.7,
       getPosition: () => ({ x: npc.group.position.x, z: npc.group.position.z }),
+    });
+  }
+  for (const enemy of enemies) {
+    registry.add({
+      id: enemy.id,
+      kind: "hostile",
+      name: enemy.name,
+      object: enemy.group,
+      radius: 0.7,
+      getPosition: () => ({ x: enemy.group.position.x, z: enemy.group.position.z }),
+      hp: enemy.hp,
+      maxHp: enemy.maxHp,
     });
   }
 
@@ -183,6 +217,15 @@ export function startGame(root: HTMLElement): void {
   let armedSlot: number | null = null;
   let pendingNpc: Interactable | null = null;
   let pendingSkill: number | null = null;
+  let autoAttack = false;
+  let attackReady = 0;
+  let hitPauseUntil = 0;
+  let shakeUntil = 0;
+  let castSlot: number | null = null;
+  let castEnds = 0;
+  const cooldowns = [0, 0, 0, 0, 0];
+  const lastBump = { value: 0 };
+  const skillXp = { swordsman: 0, mage: 0, warlock: 0, druid: 0, warrior: 0, tank: 0 };
 
   const syncKeys = (): void => {
     keys.x = Number(pressed.has("KeyD")) - Number(pressed.has("KeyA"));
@@ -260,6 +303,112 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     pendingSkill = null;
+    beginCast(slot, target);
+  };
+
+  const beginCast = (slot: number, target: Interactable): void => {
+    const skill = HOTBAR_SKILLS[slot - 1];
+    const now = clock.elapsedTime;
+    if (!skill || now < cooldowns[slot] || state.mp < skill.mana) {
+      return;
+    }
+    if (skill.castTime > 0) {
+      castSlot = slot;
+      castEnds = now + skill.castTime;
+      castBar.classList.add("visible");
+      return;
+    }
+    resolveSkill(slot, target);
+  };
+
+  const findEnemy = (id: string) => enemies.find((enemy) => enemy.id === id);
+
+  const floatText = (text: string, kind: string, x: number, z: number): void => {
+    const projected = new THREE.Vector3(x, 1.6, z).project(camera);
+    const el = document.createElement("div");
+    el.className = `float-num ${kind}`;
+    el.textContent = text;
+    el.style.left = `${(projected.x * 0.5 + 0.5) * root.clientWidth}px`;
+    el.style.top = `${(-projected.y * 0.5 + 0.5) * root.clientHeight}px`;
+    floatLayer.appendChild(el);
+    window.setTimeout(() => el.remove(), 800);
+  };
+
+  const grantKill = (enemyId: string, slot: number): void => {
+    const enemy = findEnemy(enemyId);
+    if (!enemy) {
+      return;
+    }
+    state.gold += 3;
+    state.xp += 12;
+    if (slot === 1) {
+      skillXp.swordsman += 10;
+      skillXp.warrior += 4;
+    } else if (slot === 2) {
+      skillXp.mage += 12;
+    } else if (slot === 3) {
+      skillXp.warlock += 12;
+    } else if (slot === 4) {
+      skillXp.druid += 12;
+    }
+    floatText("+3 gold", "gold", enemy.group.position.x, enemy.group.position.z);
+    if (state.xp >= state.xpToNext) {
+      state.xp -= state.xpToNext;
+      state.level += 1;
+      state.xpToNext = Math.floor(40 * state.level ** 1.6);
+      state.maxHp += 6;
+      state.hp = state.maxHp;
+      state.maxMp += 3;
+      state.mp = state.maxMp;
+      levelBanner.textContent = `Level ${state.level}`;
+      levelBanner.classList.add("visible");
+      window.setTimeout(() => levelBanner.classList.remove("visible"), 1800);
+    }
+    shakeUntil = clock.elapsedTime + 0.18;
+    autoAttack = false;
+    clearTarget();
+  };
+
+  const hitEnemy = (enemyId: string, damage: number, slot: number): void => {
+    const enemy = findEnemy(enemyId);
+    const item = registry.get(enemyId);
+    if (!enemy || !item || !enemy.alive) {
+      return;
+    }
+    const killed = enemy.hurt(damage, clock.elapsedTime);
+    item.hp = enemy.hp;
+    floatText(String(damage), "damage", enemy.group.position.x, enemy.group.position.z);
+    hitPauseUntil = clock.elapsedTime + 0.06;
+    if (killed) {
+      grantKill(enemyId, slot);
+    }
+  };
+
+  const resolveSkill = (slot: number, target: Interactable): void => {
+    const skill = HOTBAR_SKILLS[slot - 1];
+    if (!skill) {
+      return;
+    }
+    state.mp = Math.max(0, state.mp - skill.mana);
+    cooldowns[slot] = clock.elapsedTime + skill.cooldown;
+    if (slot === 1) {
+      hitEnemy(target.id, 8, 1);
+    } else if (slot === 2) {
+      const origin = target.getPosition();
+      for (const enemy of enemies) {
+        if (!enemy.alive) continue;
+        const dist = Math.hypot(enemy.group.position.x - origin.x, enemy.group.position.z - origin.z);
+        if (dist <= 3.2) {
+          hitEnemy(enemy.id, 16, 2);
+        }
+      }
+    } else if (slot === 3) {
+      hitEnemy(target.id, 12, 3);
+    } else if (slot === 4) {
+      const enemy = findEnemy(target.id);
+      enemy?.root(clock.elapsedTime + 2);
+      hitEnemy(target.id, 4, 4);
+    }
   };
 
   const handleSkill = (slot: number): void => {
@@ -296,6 +445,7 @@ export function startGame(root: HTMLElement): void {
     if (item.kind === "hostile") {
       pendingNpc = null;
       selectTarget(item);
+      autoAttack = true;
       pathToInteractable(item, 2.4);
     }
   };
@@ -335,7 +485,7 @@ export function startGame(root: HTMLElement): void {
 
   renderer.domElement.addEventListener("pointermove", (event) => {
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot]);
     if (!picked) {
       hoverRing.visible = false;
       setCursor(armedSlot !== null ? "armed" : null);
@@ -355,7 +505,7 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot]);
     if (picked) {
       handleInteract(picked);
       return;
@@ -364,6 +514,7 @@ export function startGame(root: HTMLElement): void {
       disarm();
       clearTarget();
       pendingNpc = null;
+      autoAttack = false;
       dialog.close();
       issueMove(hit.x, hit.z);
     }
@@ -413,6 +564,14 @@ export function startGame(root: HTMLElement): void {
         handleInteract(npc);
       }
     },
+    clickHostile: () => {
+      const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
+      if (hostile) {
+        handleInteract(hostile);
+      }
+    },
+    hp: state.hp,
+    enemyHp: 0,
     holdKey: (code, down) => {
       if (down) {
         pressed.add(code);
@@ -429,12 +588,78 @@ export function startGame(root: HTMLElement): void {
   const follow = new THREE.Vector3();
 
   const tick = (): void => {
-    const dt = Math.min(clock.getDelta(), 0.05);
+    const rawDt = Math.min(clock.getDelta(), 0.05);
     const time = clock.elapsedTime;
+    const dt = time < hitPauseUntil ? 0 : rawDt;
     player.update(dt, keys, camera, obstacles);
     town.update(time, dt);
     field.update(time, dt);
     ui.update(player.position.x, player.position.z);
+
+    for (const enemy of enemies) {
+      enemy.update(time, dt, { x: player.position.x, z: player.position.z }, time);
+      const item = registry.get(enemy.id);
+      if (item) {
+        item.hp = enemy.hp;
+        item.maxHp = enemy.maxHp;
+      }
+      const bump = murkletBump(enemy, { x: player.position.x, z: player.position.z }, time, lastBump);
+      if (bump > 0) {
+        state.hp = Math.max(0, state.hp - bump);
+        skillXp.tank += 3;
+        floatText(String(bump), "damage", player.position.x, player.position.z);
+        if (state.hp <= 0) {
+          player.position.set(0, 0, 4);
+          player.clearPath();
+          state.hp = state.maxHp;
+          state.mp = state.maxMp;
+          autoAttack = false;
+          clearTarget();
+        }
+      }
+    }
+
+    if (castSlot !== null) {
+      const skill = HOTBAR_SKILLS[castSlot - 1];
+      const fill = castBar.querySelector("div");
+      if (fill instanceof HTMLElement && skill) {
+        const left = Math.max(0, castEnds - time);
+        fill.style.width = `${(1 - left / skill.castTime) * 100}%`;
+      }
+      if (player.isPathing() || keys.x !== 0 || keys.z !== 0) {
+        castSlot = null;
+        castBar.classList.remove("visible");
+      } else if (time >= castEnds && currentTarget) {
+        const slot = castSlot;
+        castSlot = null;
+        castBar.classList.remove("visible");
+        resolveSkill(slot, currentTarget);
+      }
+    }
+
+    if (autoAttack && currentTarget?.kind === "hostile" && time >= attackReady) {
+      const enemy = findEnemy(currentTarget.id);
+      if (!enemy?.alive) {
+        autoAttack = false;
+        clearTarget();
+      } else if (inRange(currentTarget, 2.4) && !player.isPathing()) {
+        attackReady = time + 1.1;
+        hitEnemy(currentTarget.id, 5, 1);
+      } else if (!inRange(currentTarget, 2.4) && !player.isPathing()) {
+        pathToInteractable(currentTarget, 2.4);
+      }
+    }
+
+    const hpOrb = root.querySelector(".orb-hp strong");
+    const mpOrb = root.querySelector(".orb-mp strong");
+    const xpLabel = root.querySelector(".xp-label");
+    const xpFill = root.querySelector(".xp-fill");
+    if (hpOrb) hpOrb.textContent = `${Math.ceil(state.hp)}/${state.maxHp}`;
+    if (mpOrb) mpOrb.textContent = `${Math.ceil(state.mp)}/${state.maxMp}`;
+    if (xpLabel) xpLabel.textContent = `Lv ${state.level} · ${state.gold} gold`;
+    if (xpFill instanceof HTMLElement) {
+      xpFill.style.width = `${(state.xp / state.xpToNext) * 100}%`;
+    }
 
     if (pendingNpc && inRange(pendingNpc, TALK_RANGE) && !player.isPathing()) {
       const script = DIALOGS[pendingNpc.id];
@@ -463,6 +688,8 @@ export function startGame(root: HTMLElement): void {
     debug.lastPathMs = lastPathMs;
     debug.target = currentTarget?.name ?? null;
     debug.armedSlot = armedSlot;
+    debug.hp = state.hp;
+    debug.enemyHp = enemies.find((enemy) => enemy.alive)?.hp ?? 0;
 
     follow.set(player.position.x, 1.1, player.position.z);
     look.lerp(follow, 1 - Math.exp(-6 * dt));
@@ -473,6 +700,10 @@ export function startGame(root: HTMLElement): void {
       Math.cos(YAW) * Math.cos(PITCH) * CAMERA_DISTANCE,
     );
     camera.position.copy(look).add(offset);
+    if (time < shakeUntil) {
+      camera.position.x += (Math.random() - 0.5) * 0.25;
+      camera.position.z += (Math.random() - 0.5) * 0.25;
+    }
     camera.lookAt(look);
     camera.updateMatrixWorld();
 
@@ -512,6 +743,8 @@ export function startGame(root: HTMLElement): void {
       pendingSkill = null;
       clearTarget();
       disarm();
+      autoAttack = false;
+      castSlot = null;
       dialog.close();
     }
 

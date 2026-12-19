@@ -42,7 +42,10 @@ export class InteractRegistry {
       while (current) {
         const id = current.userData.interactId as string | undefined;
         if (id) {
-          return this.items.get(id) ?? null;
+          const item = this.items.get(id);
+          if (item?.object.visible !== false) {
+            return item ?? null;
+          }
         }
         current = current.parent;
       }
