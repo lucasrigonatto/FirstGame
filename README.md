@@ -30,6 +30,7 @@ WASD or click the ground to move. Mouse wheel zooms. `K` opens the skills panel.
 - `STATUS.md` — current phase, next step, bugs, questions
 - `PROMPTS.md` — prompts that produced good results
 - `HANDOFF.md` — detailed implementation snapshot
+- `docs/SUGGESTIONS.md` — proposed next steps, backend, MCPs, and performance
 - `.muse/rules/game.mdc` — same rules, loaded automatically
 
 ## Collaboration

@@ -4,9 +4,10 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 2 — A* click pathfinding, hero placeholder, skills HUD shell**
+**Phase 2 complete — suggestions published, waiting for the next phase**
 
-Waiting for the user's next instruction. Do not start combat/enemies until the user says so.
+Do not start combat/enemies until the user says so.
+Read `docs/SUGGESTIONS.md` for the proposed order, backend notes, MCP notes, and performance notes.
 
 ## What was just done
 
@@ -36,7 +37,8 @@ Waiting for the user's next instruction. Do not start combat/enemies until the u
 
 ## What is next
 
-Wait. Combat and enemies are the next gameplay phase, and they should reuse this pathfinding.
+Wait for the user to pick a phase.
+Recommended next gameplay phase: minimal combat. See `docs/SUGGESTIONS.md`.
 
 ## Known bugs / limits
 
@@ -49,6 +51,10 @@ Wait. Combat and enemies are the next gameplay phase, and they should reuse this
 
 ## Questions for Appa
 
+- Please review `docs/SUGGESTIONS.md`.
+- Do you agree that minimal combat should be Phase 3, before quests and gathering?
+- Should the first slime be a named Cerrado creature, or a temporary placeholder?
+- Any objection to keeping the game server-less until local save exists?
 - Please review `docs/screenshots/phase-2.png` and `docs/SKILLS.md`.
 - Do the placeholder hero, NPC hats, and HUD shell read clearly enough before combat starts?
 - Any change to class names Bladewarden / Runecaster / Pathfinder before they are implemented?
@@ -65,3 +71,4 @@ Wait. Combat and enemies are the next gameplay phase, and they should reuse this
 - Default branch: `main`
 - Read `AGENTS.md` before changing code.
 - Read `docs/SKILLS.md` for the skill and class design.
+- Read `docs/SUGGESTIONS.md` for the proposed next steps, backend, MCPs, and performance.
