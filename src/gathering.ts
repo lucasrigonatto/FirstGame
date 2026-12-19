@@ -42,8 +42,8 @@ export function createNodes(): GatherNode[] {
   return [
     ...trees,
     ...veins,
-    { id: "pond-spot", kind: "fish-pond", name: "Fishing Spot", x: 16.5, z: 58.2, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot", kind: "fish-river", name: "Fishing Spot", x: 8, z: 44.4, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "pond-spot", kind: "fish-pond", name: "Fishing spot", x: 16.5, z: 58.2, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot", kind: "fish-river", name: "Fishing spot", x: 8, z: 44.4, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "campfire", kind: "campfire", name: "Campfire", x: -8.5, z: -4.5, yieldLeft: 999, respawnAt: 0 },
     { id: "workbench", kind: "workbench", name: "Workbench", x: 8.6, z: -3.2, yieldLeft: 999, respawnAt: 0 },
   ];

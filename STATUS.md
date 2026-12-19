@@ -4,39 +4,42 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 4 in progress — Parts A and B landed; fishing, workshop, and equipment still open**
+**Phase 4 in progress — Parts A-C landed; workshop and equipment panel still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, English only.
 
 ## What was just done
 
-- Part B: warmer sun, softer shadows, contact discs, animated water with foam and visible river flow, blended path edges, instanced grass/flowers/pebbles, glowing windows, waving banners, town props, tree sway, cliff strata, gradient sky, ACES tone mapping.
-- Also fixed loaded saves so Tank level restores max HP. Old saves could show HP above the displayed max.
-- Screenshots: `docs/screenshots/phase-4-town.png`, `docs/screenshots/phase-4-field.png`.
+- Part C: fishing spots now show ripples and a jumping fish, a hover tooltip, cast pose, bobber, line, bite mark, and a flying catch.
+- Pond catches Lake Trout. River catches River Salmon. The spot relocates when its yield ends.
+- Fishing needs a fishing rod. Chopping needs an axe. Mining needs a pickaxe. Elder Rowan gives the starter tools, and older saves that already had progress receive them on load so gathering does not soft-lock.
+- Inventory now restores from the local save.
+- Screenshot: `docs/screenshots/phase-4-fishing.png`.
 
 ## Part commits
 
 - Phase 3 H `1b76071` cleanup
 - Phase 4 A `b39fa52` visible attacks
-- Phase 4 B this commit
+- Phase 4 B `aacf9c6` graphics polish
+- Phase 4 C this commit
 
 ## Acceptance notes
 
-- Town and field screenshots were taken in a real browser after the polish pass.
-- Field camera matches the Phase 3 field spawn at `0, 30`. Town shot uses the forge spawn so the plaza, inn, stalls, and forge are in frame.
-- Desktop FPS in the automated browser stayed above 60 (about 110-130) with the new instances.
-- Water sparkle and path fade are visible in `phase-4-field.png`.
+- In one browser session the pond produced Lake Trout and the river produced River Salmon. After 16s the pack held 6 trout. After walking to the river, the pack held 8 trout and 3 salmon.
+- The fishing screenshot shows the bobber and the line from the hero to the water.
+- The hero later died to Murklets and respawned in town. Fishing is cancelled on death in this commit; that cleanup was not rechecked after the catch run.
 
 ## Known bugs / limits
 
-- The automated browser is slow, so short combat effects can finish before a screenshot lands.
-- Fishing, workshop timing, and equipment are still Phase 3 behavior until later Part commits.
+- Tool checks currently look for the item in the pack. Part E will require the matching tool slot.
+- Workshop crafting is still instant until Part D.
+- Equipment panel is not in yet.
 - No quests.
 
 ## Questions for Appa
 
-- Please review `docs/screenshots/phase-4-town.png` and `docs/screenshots/phase-4-field.png`.
-- Does the river flow read clearly enough at the default zoom?
+- Please review `docs/screenshots/phase-4-fishing.png`.
+- Does the bite `!` read clearly enough at the default zoom?
 
 ## Notes for Appa
 

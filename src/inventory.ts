@@ -9,7 +9,11 @@ export type ItemId =
   | "cooked-river-salmon"
   | "burnt-fish"
   | "copper-ore"
-  | "minor-health-potion";
+  | "minor-health-potion"
+  | "fishing-rod"
+  | "bronze-axe"
+  | "bronze-pickaxe"
+  | "wooden-sword";
 
 export type ItemDef = {
   id: ItemId;
@@ -36,6 +40,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   "burnt-fish": { id: "burnt-fish", name: "Burnt Fish", icon: "X", stack: 99, type: "food" },
   "copper-ore": { id: "copper-ore", name: "Copper Ore", icon: "O", stack: 99, type: "material" },
   "minor-health-potion": { id: "minor-health-potion", name: "Minor Health Potion", icon: "+", stack: 99, type: "potion", instantHeal: 30 },
+  "fishing-rod": { id: "fishing-rod", name: "Fishing Rod", icon: "F", stack: 1, type: "equipment" },
+  "bronze-axe": { id: "bronze-axe", name: "Bronze Axe", icon: "A", stack: 1, type: "equipment" },
+  "bronze-pickaxe": { id: "bronze-pickaxe", name: "Bronze Pickaxe", icon: "M", stack: 1, type: "equipment" },
+  "wooden-sword": { id: "wooden-sword", name: "Wooden Sword", icon: "W", stack: 1, type: "equipment" },
 };
 
 export type Slot = { id: ItemId; count: number } | null;

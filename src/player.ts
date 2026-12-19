@@ -19,6 +19,8 @@ export type PlayerActor = {
   isPathing: () => boolean;
   playAttack: () => void;
   face: (x: number, z: number) => void;
+  setFishing: (on: boolean) => void;
+  rodTip: (target: THREE.Vector3) => THREE.Vector3;
 };
 
 export type PlayerInput = {
@@ -138,6 +140,20 @@ export function createPlayer(): PlayerActor {
   );
   group.add(contactDisc(0.55));
   group.add(createNameTag("You", { player: true, level: 1 }));
+  const rod = new THREE.Group();
+  const shaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.035, 0.05, 1.7, 6),
+    new THREE.MeshStandardMaterial({ color: 0x8a5a32, roughness: 0.7 }),
+  );
+  shaft.position.set(0, 0.25, 0.55);
+  shaft.rotation.x = 1.05;
+  rod.add(shaft);
+  rod.visible = false;
+  rightArm.add(rod);
+  const tip = new THREE.Object3D();
+  tip.position.set(0, 0.2, 1.35);
+  rod.add(tip);
+  let fishing = false;
 
   let path: PathPoint[] = [];
   const camForward = new THREE.Vector3();
@@ -166,6 +182,11 @@ export function createPlayer(): PlayerActor {
     face: (x, z) => {
       group.rotation.y = Math.atan2(x - group.position.x, z - group.position.z);
     },
+    setFishing: (on) => {
+      fishing = on;
+      rod.visible = on;
+    },
+    rodTip: (target) => tip.getWorldPosition(target),
     update: (dt, input, camera, obstacles) => {
       wish.set(0, 0, 0);
       const usingKeys = input.x !== 0 || input.z !== 0;
@@ -225,6 +246,9 @@ export function createPlayer(): PlayerActor {
         const slash = 1 - attackTime / 0.28;
         rightArm.rotation.x = -1.4 + slash * 2.2;
         rightArm.rotation.z = -0.6 + slash * 1.1;
+      } else if (fishing) {
+        rightArm.rotation.x = -0.9;
+        rightArm.rotation.z = -0.25;
       } else {
         rightArm.rotation.z *= Math.max(0, 1 - dt * 10);
       }

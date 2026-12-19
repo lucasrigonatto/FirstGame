@@ -566,6 +566,37 @@ canvas.cursor-armed {
   box-shadow: inset 0 0 90px rgba(160, 20, 20, 0.45);
 }
 
+.world-tip {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(28, 22, 14, 0.86);
+  color: #f6edd8;
+  font-size: 12px;
+}
+
+.world-tip.hidden,
+.bite-mark.hidden {
+  display: none;
+}
+
+.bite-mark {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  color: #ffe27a;
+  font-size: 28px;
+  font-weight: 700;
+  text-shadow: 0 2px 0 #5a3208;
+}
+
+.float-num.loot {
+  color: #d7f6ff;
+}
+
 .float-num.gold {
   color: #f0c14a;
 }

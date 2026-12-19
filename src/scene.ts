@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
 import { addSkillXp, createGameState, totalLevel, xpProgress } from "./game-state.ts";
-import { loadGame, saveGame } from "./save.ts";
+import { loadGame, readSavedInventory, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
@@ -16,6 +16,7 @@ import { Inventory, ITEMS, type ItemId } from "./inventory.ts";
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
+import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
@@ -81,10 +82,13 @@ export function startGame(root: HTMLElement): void {
     talked.add(id);
     const npc = town.npcs.find((entry) => entry.id === id);
     npc?.setQuestMarker(false);
-    if (id === "elder-rowan" && !inventory.count("minor-health-potion")) {
-      inventory.add("minor-health-potion", 3);
+    if (id === "elder-rowan") {
+      if (!inventory.count("minor-health-potion")) {
+        inventory.add("minor-health-potion", 3);
+      }
+      grantStarterTools();
       renderInventory();
-      showMessage("Elder Rowan gives you 3 Minor Health Potions");
+      showMessage("Elder Rowan gives you potions and starter tools");
     }
   });
 
@@ -162,17 +166,45 @@ export function startGame(root: HTMLElement): void {
 
   const inventory = new Inventory();
   inventory.gold = state.gold;
+  readSavedInventory().forEach((entry, index) => {
+    if (!entry || typeof entry !== "object") {
+      return;
+    }
+    const slot = entry as { id?: string; count?: number };
+    if (slot.id && slot.id in ITEMS && typeof slot.count === "number" && slot.count > 0 && index < inventory.slots.length) {
+      inventory.slots[index] = { id: slot.id as ItemId, count: slot.count };
+    }
+  });
+  const grantStarterTools = (): void => {
+    const tools: ItemId[] = ["bronze-axe", "bronze-pickaxe", "fishing-rod", "wooden-sword"];
+    for (const id of tools) {
+      if (inventory.count(id) === 0) {
+        inventory.add(id, 1);
+      }
+    }
+  };
+  const playedBefore = state.gold > 0 || Object.values(state.skillXp).some((xp) => xp > 0);
+  if (playedBefore) {
+    grantStarterTools();
+  }
   const nodes = createNodes();
   const nodeRoot = new THREE.Group();
   scene.add(nodeRoot);
   const nodeMeshes = new Map<string, THREE.Object3D>();
+  const fishVisuals = new Map<string, FishSpotVisual>();
 
-  const makeProxy = (node: GatherNode): THREE.Mesh => {
+  const makeProxy = (node: GatherNode): THREE.Object3D => {
+    if (node.kind === "fish-pond" || node.kind === "fish-river") {
+      const visual = createFishSpotVisual();
+      visual.group.position.set(node.x, 0, node.z);
+      fishVisuals.set(node.id, visual);
+      return visual.group;
+    }
     const color =
       node.kind === "tree" ? 0x2f7d3a :
       node.kind === "vein" ? 0xc4843a :
       node.kind === "campfire" ? 0xff8a3a :
-      node.kind === "workbench" ? 0x8a5a32 : 0x3d9fd4;
+      0x8a5a32;
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.45, 0.45, node.kind === "tree" ? 2.2 : 0.4, 10),
       new THREE.MeshStandardMaterial({ color, transparent: true, opacity: node.kind === "tree" ? 0.05 : 0.9 }),
@@ -186,6 +218,15 @@ export function startGame(root: HTMLElement): void {
     nodeRoot.add(proxy);
     nodeMeshes.set(node.id, proxy);
   }
+  const fishingRig = createFishingRig(scene);
+  const tipWorld = new THREE.Vector3();
+  const hoverTip = document.createElement("div");
+  hoverTip.className = "world-tip hidden";
+  root.appendChild(hoverTip);
+  const biteMark = document.createElement("div");
+  biteMark.className = "bite-mark hidden";
+  biteMark.textContent = "!";
+  root.appendChild(biteMark);
 
   const invPanel = document.createElement("div");
   invPanel.className = "inv-panel hidden";
@@ -399,6 +440,8 @@ export function startGame(root: HTMLElement): void {
   let activeNode: GatherNode | null = null;
   let gatherReady = 0;
   let fishWait = 0;
+  let fishPhase: "approach" | "waiting" | "bite" = "approach";
+  let biteUntil = 0;
   let autoAttack = false;
   let attackReady = 0;
   let hitPauseUntil = 0;
@@ -639,9 +682,24 @@ export function startGame(root: HTMLElement): void {
         pathToInteractable(item, 2.2);
         return;
       }
+      if (node.kind === "tree" && inventory.count("bronze-axe") === 0) {
+        showMessage("You need an axe equipped.");
+        return;
+      }
+      if (node.kind === "vein" && inventory.count("bronze-pickaxe") === 0) {
+        showMessage("You need a pickaxe equipped.");
+        return;
+      }
+      if ((node.kind === "fish-pond" || node.kind === "fish-river") && inventory.count("fishing-rod") === 0) {
+        showMessage("You need a fishing rod equipped.");
+        return;
+      }
       activeNode = node;
       gatherReady = 0;
       fishWait = node.kind.startsWith("fish") ? 2 + Math.random() * 3 : 0;
+      fishPhase = "approach";
+      fishingRig.hide();
+      player.setFishing(false);
       pathToInteractable(item, 2.2);
       return;
     }
@@ -695,6 +753,7 @@ export function startGame(root: HTMLElement): void {
     const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot]);
     if (!picked) {
       hoverRing.visible = false;
+      hoverTip.classList.add("hidden");
       setCursor(armedSlot !== null ? "armed" : null);
       return;
     }
@@ -702,6 +761,14 @@ export function startGame(root: HTMLElement): void {
     hoverRing.visible = true;
     hoverRing.position.x = pos.x;
     hoverRing.position.z = pos.z;
+    if (picked.kind === "node") {
+      hoverTip.textContent = picked.name;
+      hoverTip.classList.remove("hidden");
+      hoverTip.style.left = `${event.clientX + 14}px`;
+      hoverTip.style.top = `${event.clientY + 14}px`;
+    } else {
+      hoverTip.classList.add("hidden");
+    }
     const material = hoverRing.material as THREE.MeshBasicMaterial;
     material.color.set(picked.kind === "hostile" ? 0xd64545 : picked.kind === "npc" ? 0xf0c14a : 0x5dbe6a);
     setCursor(armedSlot !== null && picked.kind === "hostile" ? "armed" : picked.kind);
@@ -848,6 +915,16 @@ export function startGame(root: HTMLElement): void {
     town.update(time, dt);
     field.update(time, dt);
     vfx.update(dt);
+    for (const visual of fishVisuals.values()) {
+      visual.update(time);
+    }
+    player.rodTip(tipWorld);
+    fishingRig.update(time, tipWorld, player.position);
+    if (fishingRig.active() && activeNode) {
+      const projected = new THREE.Vector3(activeNode.x, 1.3, activeNode.z).project(camera);
+      biteMark.style.left = `${(projected.x * 0.5 + 0.5) * root.clientWidth}px`;
+      biteMark.style.top = `${(-projected.y * 0.5 + 0.5) * root.clientHeight}px`;
+    }
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
       saveGame(state, inventory.slots);
@@ -887,6 +964,10 @@ export function startGame(root: HTMLElement): void {
           state.hp = state.maxHp;
           state.mp = state.maxMp;
           autoAttack = false;
+          activeNode = null;
+          fishingRig.hide();
+          player.setFishing(false);
+          biteMark.classList.add("hidden");
           clearTarget();
         }
       }
@@ -938,19 +1019,40 @@ export function startGame(root: HTMLElement): void {
           gatherReady = time + 2.4;
           renderInventory();
         }
-      } else if ((activeNode.kind === "fish-pond" || activeNode.kind === "fish-river") && time >= gatherReady) {
-        if (fishWait > 0) {
+      } else if (activeNode.kind === "fish-pond" || activeNode.kind === "fish-river") {
+        player.face(activeNode.x, activeNode.z);
+        player.setFishing(true);
+        if (fishPhase === "approach") {
+          fishingRig.cast(activeNode.x, activeNode.z);
+          vfx.splat(activeNode.x, activeNode.z);
+          fishPhase = "waiting";
+          fishWait = 2 + Math.random() * 3;
+        } else if (fishPhase === "waiting") {
           fishWait -= rawDt;
-        } else {
+          if (fishWait <= 0) {
+            fishPhase = "bite";
+            biteUntil = time + 0.9;
+            fishingRig.setBite(true);
+            fishVisuals.get(activeNode.id)?.setBite(true);
+            vfx.splat(activeNode.x, activeNode.z);
+            biteMark.classList.remove("hidden");
+          }
+        } else if (fishPhase === "bite" && time >= biteUntil) {
           const fish: ItemId = activeNode.kind === "fish-pond" ? "lake-trout" : "river-salmon";
+          fishingRig.setBite(false);
+          fishVisuals.get(activeNode.id)?.setBite(false);
+          biteMark.classList.add("hidden");
           if (!inventory.add(fish, 1)) {
             showMessage("Inventory full");
             activeNode = null;
+            fishingRig.hide();
+            player.setFishing(false);
           } else {
             addSkillXp(state, "fishing", 8);
             activeNode.yieldLeft -= 1;
             renderInventory();
-            fishWait = 2 + Math.random() * 3;
+            fishingRig.flyFish(activeNode.x, activeNode.z, player.position.x, player.position.z);
+            floatText(`+1 ${ITEMS[fish].name}`, "loot", player.position.x, player.position.z);
             if (activeNode.yieldLeft <= 0) {
               activeNode.yieldLeft = rollYield();
               if (activeNode.kind === "fish-pond") {
@@ -961,8 +1063,15 @@ export function startGame(root: HTMLElement): void {
                 activeNode.z = 44.2;
               }
               const mesh = nodeMeshes.get(activeNode.id);
-              mesh?.position.set(activeNode.x, 0.3, activeNode.z);
+              mesh?.position.set(activeNode.x, 0, activeNode.z);
+              fishingRig.hide();
+              player.setFishing(false);
               activeNode = null;
+              showMessage("The fish moved to a new spot");
+            } else {
+              fishPhase = "waiting";
+              fishWait = 2 + Math.random() * 3;
+              fishingRig.cast(activeNode.x, activeNode.z);
             }
           }
         }
@@ -1122,6 +1231,9 @@ export function startGame(root: HTMLElement): void {
       activeNode = null;
       pendingNode = null;
       castSlot = null;
+      fishingRig.hide();
+      player.setFishing(false);
+      biteMark.classList.add("hidden");
       dialog.close();
     }
 
