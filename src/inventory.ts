@@ -13,7 +13,16 @@ export type ItemId =
   | "fishing-rod"
   | "bronze-axe"
   | "bronze-pickaxe"
-  | "wooden-sword";
+  | "wooden-sword"
+  | "cloth-cap"
+  | "cloth-tunic"
+  | "cloth-leggings"
+  | "leather-boots"
+  | "cloth-gloves"
+  | "leather-bracers"
+  | "traveler-cape"
+  | "copper-necklace"
+  | "throwing-knives";
 
 export type ItemDef = {
   id: ItemId;
@@ -21,6 +30,10 @@ export type ItemDef = {
   icon: string;
   stack: number;
   type: "material" | "food" | "potion" | "equipment";
+  slot?: EquipSlot;
+  damage?: number;
+  defense?: number;
+  skill?: string;
   healTicks?: number;
   healPerTick?: number;
   instantHeal?: number;
@@ -28,11 +41,27 @@ export type ItemDef = {
   buffSeconds?: number;
 };
 
+export type EquipSlot =
+  | "axe"
+  | "pickaxe"
+  | "rod"
+  | "weapon"
+  | "shield"
+  | "helmet"
+  | "chest"
+  | "legs"
+  | "boots"
+  | "gloves"
+  | "bracers"
+  | "cape"
+  | "necklace"
+  | "ammo";
+
 export const ITEMS: Record<ItemId, ItemDef> = {
   logs: { id: "logs", name: "Logs", icon: "L", stack: 99, type: "material" },
   plank: { id: "plank", name: "Plank", icon: "P", stack: 99, type: "material" },
-  "wooden-shield": { id: "wooden-shield", name: "Wooden Shield", icon: "S", stack: 1, type: "equipment" },
-  "wooden-boomerang": { id: "wooden-boomerang", name: "Wooden Boomerang", icon: "B", stack: 1, type: "equipment" },
+  "wooden-shield": { id: "wooden-shield", name: "Wooden Shield", icon: "S", stack: 1, type: "equipment", slot: "shield", defense: 2, skill: "tank" },
+  "wooden-boomerang": { id: "wooden-boomerang", name: "Wooden Boomerang", icon: "B", stack: 1, type: "equipment", slot: "weapon", damage: 3, skill: "hunter" },
   "lake-trout": { id: "lake-trout", name: "Lake Trout", icon: "T", stack: 99, type: "food" },
   "river-salmon": { id: "river-salmon", name: "River Salmon", icon: "R", stack: 99, type: "food" },
   "cooked-lake-trout": { id: "cooked-lake-trout", name: "Lake Trout", icon: "T", stack: 99, type: "food", healTicks: 4, healPerTick: 3, buff: "+Defense", buffSeconds: 60 },
@@ -40,10 +69,19 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   "burnt-fish": { id: "burnt-fish", name: "Burnt Fish", icon: "X", stack: 99, type: "food" },
   "copper-ore": { id: "copper-ore", name: "Copper Ore", icon: "O", stack: 99, type: "material" },
   "minor-health-potion": { id: "minor-health-potion", name: "Minor Health Potion", icon: "+", stack: 99, type: "potion", instantHeal: 30 },
-  "fishing-rod": { id: "fishing-rod", name: "Fishing Rod", icon: "F", stack: 1, type: "equipment" },
-  "bronze-axe": { id: "bronze-axe", name: "Bronze Axe", icon: "A", stack: 1, type: "equipment" },
-  "bronze-pickaxe": { id: "bronze-pickaxe", name: "Bronze Pickaxe", icon: "M", stack: 1, type: "equipment" },
-  "wooden-sword": { id: "wooden-sword", name: "Wooden Sword", icon: "W", stack: 1, type: "equipment" },
+  "fishing-rod": { id: "fishing-rod", name: "Fishing Rod", icon: "F", stack: 1, type: "equipment", slot: "rod" },
+  "bronze-axe": { id: "bronze-axe", name: "Bronze Axe", icon: "A", stack: 1, type: "equipment", slot: "axe" },
+  "bronze-pickaxe": { id: "bronze-pickaxe", name: "Bronze Pickaxe", icon: "M", stack: 1, type: "equipment", slot: "pickaxe" },
+  "wooden-sword": { id: "wooden-sword", name: "Wooden Sword", icon: "W", stack: 1, type: "equipment", slot: "weapon", damage: 2, skill: "swordsman" },
+  "cloth-cap": { id: "cloth-cap", name: "Cloth Cap", icon: "H", stack: 1, type: "equipment", slot: "helmet", defense: 1 },
+  "cloth-tunic": { id: "cloth-tunic", name: "Cloth Tunic", icon: "C", stack: 1, type: "equipment", slot: "chest", defense: 1 },
+  "cloth-leggings": { id: "cloth-leggings", name: "Cloth Leggings", icon: "L", stack: 1, type: "equipment", slot: "legs", defense: 1 },
+  "leather-boots": { id: "leather-boots", name: "Leather Boots", icon: "O", stack: 1, type: "equipment", slot: "boots", defense: 1 },
+  "cloth-gloves": { id: "cloth-gloves", name: "Cloth Gloves", icon: "G", stack: 1, type: "equipment", slot: "gloves", defense: 1 },
+  "leather-bracers": { id: "leather-bracers", name: "Leather Bracers", icon: "R", stack: 1, type: "equipment", slot: "bracers", defense: 1 },
+  "traveler-cape": { id: "traveler-cape", name: "Traveler Cape", icon: "P", stack: 1, type: "equipment", slot: "cape", defense: 1 },
+  "copper-necklace": { id: "copper-necklace", name: "Copper Necklace", icon: "N", stack: 1, type: "equipment", slot: "necklace", defense: 1 },
+  "throwing-knives": { id: "throwing-knives", name: "Throwing Knives", icon: "K", stack: 99, type: "equipment", slot: "ammo", damage: 1, skill: "ninja" },
 };
 
 export type Slot = { id: ItemId; count: number } | null;

@@ -738,6 +738,55 @@ canvas.cursor-armed {
   background: #f0c14a;
 }
 
+.gear-button {
+  position: absolute;
+  left: 16px;
+  bottom: 118px;
+  pointer-events: auto;
+  border: 2px solid #e2c48a;
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 4px 10px;
+}
+
+.gear-panel {
+  position: absolute;
+  left: 16px;
+  bottom: 156px;
+  width: 280px;
+  padding: 10px;
+  background: var(--paper);
+  border: 2px solid #e2c48a;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+.gear-panel.hidden {
+  display: none;
+}
+
+.gear-stats {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.gear-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.gear-slot {
+  text-align: left;
+  font-size: 11px;
+  padding: 4px 6px;
+}
+
+.gear-slot span {
+  display: block;
+  opacity: 0.7;
+}
+
 .debug-overlay {
   position: absolute;
   left: 16px;

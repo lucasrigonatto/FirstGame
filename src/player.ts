@@ -3,6 +3,7 @@ import { resolveMove } from "./collision.ts";
 import { createNameTag } from "./nametag.ts";
 import { contactDisc } from "./polish.ts";
 import type { PathPoint } from "./pathfinding.ts";
+import type { Equipment } from "./equipment.ts";
 import { PLAYER_RADIUS, PLAYER_SPEED, type Obstacle } from "./world.ts";
 
 export type PlayerActor = {
@@ -21,6 +22,8 @@ export type PlayerActor = {
   face: (x: number, z: number) => void;
   setFishing: (on: boolean) => void;
   setCrafting: (on: boolean) => void;
+  setGatherTool: (tool: "axe" | "pickaxe" | "rod" | null) => void;
+  applyGear: (equipment: Equipment) => void;
   rodTip: (target: THREE.Vector3) => THREE.Vector3;
 };
 
@@ -156,6 +159,54 @@ export function createPlayer(): PlayerActor {
   rod.add(tip);
   let fishing = false;
   let crafting = false;
+  let gatherTool: "axe" | "pickaxe" | "rod" | null = null;
+  const sword = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.85), mat(0xcfd6dc, 0.35));
+  sword.position.set(0, -0.45, 0.35);
+  sword.visible = false;
+  rightArm.add(sword);
+  const boomerang = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.045, 6, 12, Math.PI * 1.2), mat(0xc4a46a, 0.6));
+  boomerang.position.set(0, -0.48, 0.2);
+  boomerang.rotation.x = Math.PI / 2;
+  boomerang.visible = false;
+  rightArm.add(boomerang);
+  const axe = new THREE.Group();
+  axe.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat(0x8a5a32)));
+  const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.06), mat(0x8d99a6, 0.4));
+  axeHead.position.y = 0.28;
+  axe.add(axeHead);
+  axe.position.set(0, -0.35, 0.15);
+  axe.visible = false;
+  rightArm.add(axe);
+  const pick = new THREE.Group();
+  pick.add(new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat(0x8a5a32)));
+  const pickHead = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.08, 0.08), mat(0x8d99a6, 0.4));
+  pickHead.position.y = 0.28;
+  pick.add(pickHead);
+  pick.position.set(0, -0.35, 0.15);
+  pick.visible = false;
+  rightArm.add(pick);
+  const shield = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12), mat(0xc4a46a, 0.7));
+  shield.rotation.z = Math.PI / 2;
+  shield.position.set(-0.12, -0.28, 0.12);
+  shield.visible = false;
+  leftArm.add(shield);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.29, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(0xb08958, 0.7));
+  helmet.position.y = 1.64;
+  helmet.visible = false;
+  visual.add(helmet);
+  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.85), new THREE.MeshStandardMaterial({ color: 0x7a3b32, side: THREE.DoubleSide, roughness: 0.75 }));
+  cape.position.set(0, 0.95, -0.22);
+  cape.visible = false;
+  visual.add(cape);
+  let weaponId: string | null = null;
+  const refreshHands = (): void => {
+    const showWeapon = gatherTool === null && !fishing;
+    sword.visible = showWeapon && weaponId === "wooden-sword";
+    boomerang.visible = showWeapon && weaponId === "wooden-boomerang";
+    axe.visible = gatherTool === "axe";
+    pick.visible = gatherTool === "pickaxe";
+    rod.visible = fishing || gatherTool === "rod";
+  };
 
   let path: PathPoint[] = [];
   const camForward = new THREE.Vector3();
@@ -186,10 +237,23 @@ export function createPlayer(): PlayerActor {
     },
     setFishing: (on) => {
       fishing = on;
-      rod.visible = on;
+      refreshHands();
     },
     setCrafting: (on) => {
       crafting = on;
+    },
+    setGatherTool: (tool) => {
+      gatherTool = tool;
+      refreshHands();
+    },
+    applyGear: (equipment) => {
+      weaponId = equipment.weapon?.id ?? null;
+      shield.visible = equipment.shield !== null;
+      helmet.visible = equipment.helmet !== null;
+      cape.visible = equipment.cape !== null;
+      tunic.color.setHex(equipment.chest ? 0xc4a46a : 0x2f9e78);
+      pants.color.setHex(equipment.legs ? 0x6a5340 : 0x3d4d6b);
+      refreshHands();
     },
     rodTip: (target) => tip.getWorldPosition(target),
     update: (dt, input, camera, obstacles) => {
@@ -262,6 +326,9 @@ export function createPlayer(): PlayerActor {
       }
       const breath = moving ? 0 : Math.sin(walkCycle) * 0.025;
       visual.position.y = breath;
+      if (cape.visible) {
+        cape.rotation.x = 0.15 + Math.sin(performance.now() * 0.004) * 0.08;
+      }
       ring.scale.setScalar(1 + Math.sin(performance.now() * 0.004) * 0.06);
       const ringMat = ring.material as THREE.MeshBasicMaterial;
       ringMat.opacity = 0.62 + Math.sin(performance.now() * 0.004) * 0.18;

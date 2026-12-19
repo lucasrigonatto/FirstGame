@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
 import { addSkillXp, createGameState, totalLevel, xpProgress } from "./game-state.ts";
-import { loadGame, readSavedInventory, saveGame } from "./save.ts";
+import { loadGame, readSavedEquipment, readSavedInventory, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
@@ -18,6 +18,8 @@ import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
+import { EQUIP_SLOTS, equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
+import type { EquipSlot } from "./inventory.ts";
 
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
@@ -90,6 +92,8 @@ export function startGame(root: HTMLElement): void {
         inventory.add("minor-health-potion", 3);
       }
       grantStarterTools();
+      equipStarterTools();
+      player.applyGear(equipment);
       renderInventory();
       showMessage("Elder Rowan gives you potions and starter tools");
     }
@@ -178,11 +182,40 @@ export function startGame(root: HTMLElement): void {
       inventory.slots[index] = { id: slot.id as ItemId, count: slot.count };
     }
   });
+  const equipment: Equipment = readEquipment(readSavedEquipment());
   const grantStarterTools = (): void => {
-    const tools: ItemId[] = ["bronze-axe", "bronze-pickaxe", "fishing-rod", "wooden-sword"];
+    const tools: ItemId[] = [
+      "bronze-axe",
+      "bronze-pickaxe",
+      "fishing-rod",
+      "wooden-sword",
+      "cloth-cap",
+      "cloth-tunic",
+      "cloth-leggings",
+      "leather-boots",
+      "cloth-gloves",
+      "leather-bracers",
+      "traveler-cape",
+      "copper-necklace",
+      "throwing-knives",
+    ];
     for (const id of tools) {
-      if (inventory.count(id) === 0) {
-        inventory.add(id, 1);
+      if (inventory.count(id) === 0 && !Object.values(equipment).some((slot) => slot?.id === id)) {
+        inventory.add(id, id === "throwing-knives" ? 10 : 1);
+      }
+    }
+  };
+  const equipStarterTools = (): void => {
+    const worn: Array<[EquipSlot, ItemId]> = [
+      ["axe", "bronze-axe"],
+      ["pickaxe", "bronze-pickaxe"],
+      ["rod", "fishing-rod"],
+      ["weapon", "wooden-sword"],
+    ];
+    for (const [slot, id] of worn) {
+      if (!equipment[slot] && inventory.count(id) > 0) {
+        inventory.remove(id, 1);
+        equipment[slot] = { id, count: 1 };
       }
     }
   };
@@ -359,6 +392,80 @@ export function startGame(root: HTMLElement): void {
       .join("")}</div><div class="inv-gold">Gold ${inventory.gold}</div>`;
   };
   renderInventory();
+  const gearPanel = document.createElement("div");
+  gearPanel.className = "gear-panel hidden";
+  root.appendChild(gearPanel);
+  const gearButton = document.createElement("button");
+  gearButton.className = "gear-button";
+  gearButton.type = "button";
+  gearButton.textContent = "Gear";
+  root.appendChild(gearButton);
+  const boom = new THREE.Mesh(
+    new THREE.TorusGeometry(0.34, 0.07, 6, 14, Math.PI * 1.25),
+    new THREE.MeshStandardMaterial({ color: 0xc4a46a, roughness: 0.55 }),
+  );
+  boom.visible = false;
+  scene.add(boom);
+  let boomTime = 0;
+  const boomFrom = new THREE.Vector3();
+  const boomTo = new THREE.Vector3();
+  const attackRange = (): number => (equipment.weapon?.id === "wooden-boomerang" ? 7 : 2.4);
+  const throwBoomerang = (x: number, z: number): void => {
+    boomTime = 0.8;
+    boomFrom.set(player.position.x, 1.1, player.position.z);
+    boomTo.set(x, 0.8, z);
+    boom.visible = true;
+  };
+  const renderGear = (): void => {
+    const totals = equipmentTotals(equipment);
+    gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-stats">Damage ${5 + totals.damage} · Defense ${totals.defense}<br>HP ${state.maxHp} · MP ${state.maxMp}</div><div class="gear-grid">${EQUIP_SLOTS.map(
+      (slot) => `<button class="gear-slot" data-slot="${slot.id}" type="button"><span>${slot.label}</span>${equipment[slot.id] ? ITEMS[equipment[slot.id]!.id].name : "Empty"}</button>`,
+    ).join("")}</div>`;
+  };
+  const syncGear = (): void => {
+    player.applyGear(equipment);
+    renderGear();
+    renderInventory();
+  };
+  const equipFromInventory = (index: number): void => {
+    const slot = inventory.slots[index];
+    if (!slot) {
+      return;
+    }
+    const def = ITEMS[slot.id];
+    if (!def.slot) {
+      return;
+    }
+    const previous = equipment[def.slot];
+    equipment[def.slot] = { id: slot.id, count: slot.count };
+    inventory.slots[index] = previous;
+    syncGear();
+  };
+  const unequipSlot = (slot: EquipSlot): void => {
+    const item = equipment[slot];
+    if (!item) {
+      return;
+    }
+    if (!inventory.add(item.id, item.count)) {
+      showMessage("Inventory full");
+      return;
+    }
+    equipment[slot] = null;
+    syncGear();
+  };
+  gearButton.addEventListener("click", () => {
+    gearPanel.classList.toggle("hidden");
+    renderGear();
+  });
+  gearPanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest(".gear-slot");
+    const slot = button instanceof HTMLElement ? button.dataset.slot : undefined;
+    if (slot) {
+      unequipSlot(slot as EquipSlot);
+    }
+  });
+  player.applyGear(equipment);
+  renderGear();
   let foodTicks = 0;
   let foodHeal = 0;
   let foodReady = 0;
@@ -381,6 +488,10 @@ export function startGame(root: HTMLElement): void {
     }
     const def = ITEMS[slot.id];
     const now = clock.elapsedTime;
+    if (def.type === "equipment" && def.slot) {
+      equipFromInventory(index);
+      return;
+    }
     if (def.type === "potion" && def.instantHeal) {
       if (now < potionReady) {
         return;
@@ -649,7 +760,10 @@ export function startGame(root: HTMLElement): void {
     }
     state.gold += 3;
     inventory.addGold(3);
-    if (slot === 1) {
+    if (slot === 1 && equipment.weapon?.id === "wooden-boomerang") {
+      addSkillXp(state, "hunter", 10);
+      addSkillXp(state, "warrior", 4);
+    } else if (slot === 1) {
       addSkillXp(state, "swordsman", 10);
       addSkillXp(state, "warrior", 4);
     } else if (slot === 2) {
@@ -766,18 +880,19 @@ export function startGame(root: HTMLElement): void {
         pathToInteractable(item, 2.2);
         return;
       }
-      if (node.kind === "tree" && inventory.count("bronze-axe") === 0) {
+      if (node.kind === "tree" && equipment.axe?.id !== "bronze-axe") {
         showMessage("You need an axe equipped.");
         return;
       }
-      if (node.kind === "vein" && inventory.count("bronze-pickaxe") === 0) {
+      if (node.kind === "vein" && equipment.pickaxe?.id !== "bronze-pickaxe") {
         showMessage("You need a pickaxe equipped.");
         return;
       }
-      if ((node.kind === "fish-pond" || node.kind === "fish-river") && inventory.count("fishing-rod") === 0) {
+      if ((node.kind === "fish-pond" || node.kind === "fish-river") && equipment.rod?.id !== "fishing-rod") {
         showMessage("You need a fishing rod equipped.");
         return;
       }
+      player.setGatherTool(node.kind === "tree" ? "axe" : node.kind === "vein" ? "pickaxe" : node.kind.startsWith("fish") ? "rod" : null);
       activeNode = node;
       gatherReady = 0;
       fishWait = node.kind.startsWith("fish") ? 2 + Math.random() * 3 : 0;
@@ -791,7 +906,7 @@ export function startGame(root: HTMLElement): void {
       pendingNpc = null;
       selectTarget(item);
       autoAttack = true;
-      pathToInteractable(item, 2.4);
+      pathToInteractable(item, equipment.weapon?.id === "wooden-boomerang" ? 7 : 2.4);
     }
   };
 
@@ -802,6 +917,10 @@ export function startGame(root: HTMLElement): void {
     if (event.code === "KeyI" && !event.repeat) {
       invPanel.classList.toggle("hidden");
       renderInventory();
+    }
+    if (event.code === "KeyC" && !event.repeat) {
+      gearPanel.classList.toggle("hidden");
+      renderGear();
     }
     if (event.code === "Escape") {
       disarm();
@@ -1018,6 +1137,16 @@ export function startGame(root: HTMLElement): void {
     }
     player.rodTip(tipWorld);
     fishingRig.update(time, tipWorld, player.position);
+    if (boomTime > 0) {
+      boomTime -= rawDt;
+      const t = 1 - Math.max(0, boomTime) / 0.8;
+      const u = t < 0.5 ? t * 2 : (1 - t) * 2;
+      boom.position.lerpVectors(boomFrom, boomTo, u);
+      boom.rotation.y += rawDt * 18;
+      if (boomTime <= 0) {
+        boom.visible = false;
+      }
+    }
     if (fishingRig.active() && activeNode) {
       const projected = new THREE.Vector3(activeNode.x, 1.3, activeNode.z).project(camera);
       biteMark.style.left = `${(projected.x * 0.5 + 0.5) * root.clientWidth}px`;
@@ -1025,7 +1154,7 @@ export function startGame(root: HTMLElement): void {
     }
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
-      saveGame(state, inventory.slots);
+      saveGame(state, inventory.slots, equipment);
     }
     ui.update(player.position.x, player.position.z, {
       hp: state.hp,
@@ -1128,6 +1257,8 @@ export function startGame(root: HTMLElement): void {
 
     if (activeNode && !player.isPathing() && Math.hypot(player.position.x - activeNode.x, player.position.z - activeNode.z) < 2.6) {
       if (activeNode.kind === "tree" && time >= gatherReady) {
+        player.setGatherTool("axe");
+        player.playAttack();
         if (!inventory.add("logs", 1)) {
           showMessage("Inventory full");
           activeNode = null;
@@ -1144,6 +1275,8 @@ export function startGame(root: HTMLElement): void {
           }
         }
       } else if (activeNode.kind === "vein" && time >= gatherReady) {
+        player.setGatherTool("pickaxe");
+        player.playAttack();
         if (!inventory.add("copper-ore", 1)) {
           showMessage("Inventory full");
           activeNode = null;
@@ -1263,15 +1396,21 @@ export function startGame(root: HTMLElement): void {
       if (!enemy?.alive) {
         autoAttack = false;
         clearTarget();
-      } else if (inRange(currentTarget, 2.4) && !player.isPathing()) {
+      } else if (inRange(currentTarget, attackRange()) && !player.isPathing()) {
         attackReady = time + 1.1;
         const pos = currentTarget.getPosition();
         player.face(pos.x, pos.z);
         player.playAttack();
-        vfx.slash(player.position.x, player.position.z, player.group.rotation.y, false);
-        hitEnemy(currentTarget.id, 5, 1);
-      } else if (!inRange(currentTarget, 2.4) && !player.isPathing()) {
-        pathToInteractable(currentTarget, 2.4);
+        const damage = 5 + equipmentTotals(equipment).damage;
+        if (equipment.weapon?.id === "wooden-boomerang") {
+          throwBoomerang(pos.x, pos.z);
+          addSkillXp(state, "hunter", 4);
+        } else {
+          vfx.slash(player.position.x, player.position.z, player.group.rotation.y, false);
+        }
+        hitEnemy(currentTarget.id, damage, 1);
+      } else if (!inRange(currentTarget, attackRange()) && !player.isPathing()) {
+        pathToInteractable(currentTarget, attackRange());
       }
     }
 

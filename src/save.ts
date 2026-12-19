@@ -2,8 +2,8 @@ import { createGameState, levelFromXp, SKILL_DEFS, type GameState, type SkillId 
 
 const KEY = "lumenvale-save-v1";
 
-type SaveV1 = {
-  version: 1;
+type SaveData = {
+  version: 1 | 2;
   x: number;
   z: number;
   gold: number;
@@ -11,6 +11,7 @@ type SaveV1 = {
   mp: number;
   skillXp: Record<string, number>;
   inventory: unknown[];
+  equipment?: unknown;
 };
 
 export function loadGame(): GameState {
@@ -20,8 +21,8 @@ export function loadGame(): GameState {
     if (!raw) {
       return fresh;
     }
-    const data = JSON.parse(raw) as Partial<SaveV1>;
-    if (data.version !== 1 || typeof data.x !== "number" || typeof data.z !== "number") {
+    const data = JSON.parse(raw) as Partial<SaveData>;
+    if ((data.version !== 1 && data.version !== 2) || typeof data.x !== "number" || typeof data.z !== "number") {
       return fresh;
     }
     fresh.x = data.x;
@@ -42,9 +43,9 @@ export function loadGame(): GameState {
   }
 }
 
-export function saveGame(state: GameState, inventory: unknown[] = []): void {
-  const payload: SaveV1 = {
-    version: 1,
+export function saveGame(state: GameState, inventory: unknown[] = [], equipment: unknown = {}): void {
+  const payload: SaveData = {
+    version: 2,
     x: state.x,
     z: state.z,
     gold: state.gold,
@@ -52,6 +53,7 @@ export function saveGame(state: GameState, inventory: unknown[] = []): void {
     mp: state.mp,
     skillXp: { ...state.skillXp },
     inventory,
+    equipment,
   };
   localStorage.setItem(KEY, JSON.stringify(payload));
 }
@@ -62,10 +64,23 @@ export function readSavedInventory(): unknown[] {
     if (!raw) {
       return [];
     }
-    const data = JSON.parse(raw) as Partial<SaveV1>;
-    return data.version === 1 && Array.isArray(data.inventory) ? data.inventory : [];
+    const data = JSON.parse(raw) as Partial<SaveData>;
+    return (data.version === 1 || data.version === 2) && Array.isArray(data.inventory) ? data.inventory : [];
   } catch {
     return [];
+  }
+}
+
+export function readSavedEquipment(): unknown {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) {
+      return {};
+    }
+    const data = JSON.parse(raw) as Partial<SaveData>;
+    return data.version === 2 ? data.equipment ?? {} : {};
+  } catch {
+    return {};
   }
 }
 
