@@ -12,6 +12,7 @@ import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
 import { createMurklets, createWolves, murkletBump } from "./enemies.ts";
 import { buildMountains } from "./mountains.ts";
+import { buildLife, scareRabbits } from "./life.ts";
 import { createNodes, relocateFishSpot, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
 import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
@@ -143,7 +144,8 @@ export function startGame(root: HTMLElement): void {
   const town = buildTown();
   const field = buildField();
   const mountains = buildMountains();
-  scene.add(town.group, field.group, mountains.group);
+  const life = buildLife();
+  scene.add(town.group, field.group, mountains.group, life.group);
 
   const params = new URLSearchParams(window.location.search);
   const spawn = params.get("spawn");
@@ -177,7 +179,7 @@ export function startGame(root: HTMLElement): void {
   player.position.set(state.x, 0, state.z);
   scene.add(player.group);
 
-  const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles, ...mountains.obstacles];
+  const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles, ...mountains.obstacles, ...life.obstacles];
   const grid = new WalkGrid();
   grid.rebuild(obstacles);
 
@@ -1793,6 +1795,8 @@ export function startGame(root: HTMLElement): void {
     debug.hp = state.hp;
     debug.enemyHp = enemies.find((enemy) => enemy.alive)?.hp ?? 0;
 
+    life.update(time, dt);
+    scareRabbits(life, player.position.x, player.position.z);
     hemi.intensity = zoneAt(player.position.x, player.position.z) === "wolf-den" ? 0.42 : 0.92;
     const zone = zoneAt(player.position.x, player.position.z);
     if (zone !== currentZone) {

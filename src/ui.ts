@@ -152,6 +152,11 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.beginPath();
     ctx.arc(toX(8), toY(198), 3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#f4efe4";
+    ctx.fillRect(toX(-42) - 2, toY(118) - 2, 4, 4);
+    ctx.fillStyle = "#8d8680";
+    ctx.fillRect(toX(72) - 2, toY(92) - 2, 4, 4);
+    ctx.fillRect(toX(-24) - 2, toY(104) - 2, 4, 4);
     if (zoneLabel) {
       zoneLabel.textContent = ZONE_NAMES[zoneAt(playerX, playerZ)];
     }
