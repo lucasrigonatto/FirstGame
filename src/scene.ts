@@ -14,6 +14,7 @@ import { createMurklets, murkletBump } from "./enemies.ts";
 import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
 import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
+import { iconImg } from "./icons.ts";
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
@@ -464,8 +465,8 @@ export function startGame(root: HTMLElement): void {
   });
   const renderInventory = (): void => {
     invPanel.innerHTML = `<h2>Inventory</h2><div class="inv-grid">${inventory.slots
-      .map((slot) => `<div class="inv-slot">${slot ? `${ITEMS[slot.id].icon}<span>${slot.count}</span>` : ""}</div>`)
-      .join("")}</div><div class="inv-gold">Gold ${inventory.gold}</div>`;
+      .map((slot) => `<div class="inv-slot">${slot ? `${iconImg(slot.id, 26)}<span>${slot.count}</span>` : ""}</div>`)
+      .join("")}</div><div class="inv-gold">${iconImg("gold", 18)} ${inventory.gold}</div>`;
   };
   renderInventory();
   const gearPanel = document.createElement("div");
@@ -495,7 +496,7 @@ export function startGame(root: HTMLElement): void {
   const renderGear = (): void => {
     const totals = equipmentTotals(equipment);
     gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-stats">Damage ${5 + totals.damage} · Defense ${totals.defense}<br>HP ${state.maxHp} · MP ${state.maxMp}</div><div class="gear-grid">${EQUIP_SLOTS.map(
-      (slot) => `<button class="gear-slot" data-slot="${slot.id}" type="button"><span>${slot.label}</span>${equipment[slot.id] ? ITEMS[equipment[slot.id]!.id].name : "Empty"}</button>`,
+      (slot) => `<button class="gear-slot" data-slot="${slot.id}" type="button"><span>${slot.label}</span>${equipment[slot.id] ? `${iconImg(equipment[slot.id]!.id, 22)} ${ITEMS[equipment[slot.id]!.id].name}` : "Empty"}</button>`,
     ).join("")}</div>`;
   };
   const syncGear = (): void => {
@@ -943,9 +944,7 @@ export function startGame(root: HTMLElement): void {
       clearTarget();
       pendingNpc = item;
       selectTarget(item);
-      if (inRange(item, TALK_RANGE)) {
-        pendingNpc = null;
-      } else {
+      if (!inRange(item, TALK_RANGE)) {
         pathToInteractable(item, TALK_RANGE);
       }
       return;

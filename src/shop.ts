@@ -1,4 +1,5 @@
 import { ITEMS, sellPrice, type ItemId } from "./inventory.ts";
+import { iconImg } from "./icons.ts";
 
 export type ShopId = "pim" | "lila";
 
@@ -67,7 +68,7 @@ export function renderShop(
   const buyRows = shop.stock
     .map((id) => {
       const item = ITEMS[id];
-      return `<button class="shop-item" data-buy="${id}" type="button"><span class="shop-icon">${item.icon}</span><span>${item.name}</span><strong>${item.value}g</strong></button>`;
+      return `<button class="shop-item" data-buy="${id}" type="button">${iconImg(id, 28)}<span>${item.name}</span><strong>${item.value}g</strong></button>`;
     })
     .join("");
   const sellRows = inventory
@@ -76,7 +77,7 @@ export function renderShop(
         return "";
       }
       const item = ITEMS[slot.id];
-      return `<button class="shop-item" data-sell="${index}" type="button"><span class="shop-icon">${item.icon}</span><span>${item.name} x${slot.count}</span><strong>${sellPrice(slot.id)}g</strong></button>`;
+      return `<button class="shop-item" data-sell="${index}" type="button">${iconImg(slot.id, 28)}<span>${item.name} x${slot.count}</span><strong>${sellPrice(slot.id)}g</strong></button>`;
     })
     .join("");
   return `

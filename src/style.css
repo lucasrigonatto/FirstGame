@@ -675,14 +675,21 @@ canvas.cursor-armed {
   gap: 4px;
 }
 
+.item-icon {
+  image-rendering: auto;
+  pointer-events: none;
+  vertical-align: middle;
+}
+
 .inv-slot {
-  height: 32px;
+  height: 36px;
   border: 1px solid #e2c48a;
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.55);
   display: flex;
   align-items: center;
   justify-content: center;
+  position: relative;
   font-weight: 800;
   position: relative;
 }
