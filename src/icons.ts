@@ -318,6 +318,17 @@ const DRAW: Record<string, (ctx: CanvasRenderingContext2D) => void> = {
   "copper-necklace": (ctx) => armor(ctx, "#d0a24a", "necklace"),
   arrows: (ctx) => ammo(ctx, "arrow"),
   "throwing-knives": (ctx) => ammo(ctx, "knife"),
+  "wolf-pelt": (ctx) => {
+    shade(ctx, "#8a847c");
+    ctx.beginPath();
+    ctx.ellipse(32, 34, 18, 14, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d9d2c5";
+    ctx.beginPath();
+    ctx.ellipse(32, 36, 10, 7, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  },
   gold: coin,
 };
 

@@ -1,0 +1,126 @@
+import * as THREE from "three";
+import { createNameTag } from "./nametag.ts";
+import type { Obstacle, WorldBuild } from "./world.ts";
+
+function std(color: number, roughness = 0.86): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04 });
+}
+
+export function buildMountains(): WorldBuild {
+  const group = new THREE.Group();
+  const obstacles: Obstacle[] = [];
+  const rock = std(0x9a9084);
+  const snow = std(0xe8eef2, 0.7);
+
+  const peak = (x: number, z: number, radius: number, height: number): void => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(radius, height, 7), rock);
+    cone.position.set(x, height / 2, z);
+    cone.castShadow = true;
+    cone.receiveShadow = true;
+    group.add(cone);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(radius * 0.38, height * 0.28, 7), snow);
+    cap.position.set(x, height * 0.86, z);
+    group.add(cap);
+    obstacles.push({ kind: "circle", x, z, r: radius * 0.72 });
+  };
+
+  const peaks: Array<[number, number, number, number]> = [
+    [-90, 168, 18, 22],
+    [-58, 186, 16, 26],
+    [-22, 164, 16, 24],
+    [28, 168, 18, 26],
+    [-28, 172, 14, 20],
+    [36, 178, 17, 24],
+    [68, 190, 18, 28],
+    [102, 170, 16, 21],
+    [-110, 210, 20, 18],
+    [120, 214, 19, 20],
+    [-40, 230, 15, 16],
+    [48, 236, 16, 18],
+  ];
+  for (const [x, z, r, h] of peaks) {
+    peak(x, z, r, h);
+  }
+
+  const screeGeo = new THREE.DodecahedronGeometry(0.45, 0);
+  const scree = new THREE.InstancedMesh(screeGeo, rock, 40);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 40; i += 1) {
+    dummy.position.set(-70 + (i * 13) % 140, 0.25, 150 + (i * 7) % 30);
+    dummy.rotation.set(i, i * 0.4, 0);
+    dummy.updateMatrix();
+    scree.setMatrixAt(i, dummy.matrix);
+  }
+  group.add(scree);
+
+  const path = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.2, 70),
+    std(0x8a7a62, 0.95),
+  );
+  path.rotation.x = -Math.PI / 2;
+  path.position.set(4, 0.03, 150);
+  group.add(path);
+
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.2, 1.2), std(0x2a241e));
+  mouth.position.set(8, 2.1, 186);
+  group.add(mouth);
+  const sign = createNameTag("Wolf Den");
+  sign.position.set(8, 4.6, 184);
+  group.add(sign);
+  const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 5), std(0xe6dcc8));
+  bone.rotation.z = Math.PI / 2;
+  bone.position.set(6.2, 0.1, 184.5);
+  group.add(bone);
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(22, 36), std(0x3a342e, 0.95));
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(8, 0.02, 206);
+  group.add(floor);
+
+  const wall = (x: number, z: number, w: number, d: number): void => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 3.2, d), std(0x4a433c));
+    mesh.position.set(x, 1.6, z);
+    mesh.castShadow = true;
+    group.add(mesh);
+    obstacles.push({ kind: "aabb", minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
+  };
+  wall(-3, 206, 1.2, 36);
+  wall(19, 206, 1.2, 36);
+  wall(8, 224, 22, 1.2);
+  wall(2.2, 188, 8, 1.2);
+  wall(14.2, 188, 8, 1.2);
+
+  for (const [x, z] of [[2, 198], [14, 204], [6, 216]] as Array<[number, number]>) {
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.6, 5), rock);
+    spike.position.set(x, 0.8, z);
+    group.add(spike);
+    obstacles.push({ kind: "circle", x, z, r: 0.4 });
+  }
+  for (const [x, z] of [[4, 200], [12, 210], [9, 218]] as Array<[number, number]>) {
+    const hang = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.3, 5), rock);
+    hang.position.set(x, 2.6, z);
+    hang.rotation.x = Math.PI;
+    group.add(hang);
+  }
+
+  const torch = (x: number, z: number, color: number): void => {
+    const glow = new THREE.PointLight(color, 1.4, 10);
+    glow.position.set(x, 1.8, z);
+    group.add(glow);
+    const crystal = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22),
+      new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.8 }),
+    );
+    crystal.position.set(x, 1.4, z);
+    group.add(crystal);
+  };
+  torch(1, 196, 0xffb15a);
+  torch(15, 208, 0x7ec8f0);
+  torch(8, 218, 0xffb15a);
+
+  return {
+    group,
+    obstacles,
+    update: () => undefined,
+  };
+}

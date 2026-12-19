@@ -31,7 +31,8 @@ export type ItemId =
   | "minor-mana-potion"
   | "iron-axe"
   | "iron-pickaxe"
-  | "iron-fishing-rod";
+  | "iron-fishing-rod"
+  | "wolf-pelt";
 
 export type ItemDef = {
   id: ItemId;
@@ -103,6 +104,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   "copper-necklace": { id: "copper-necklace", name: "Copper Necklace", icon: "N", stack: 1, type: "equipment", slot: "necklace", defense: 1, value: 30 },
   arrows: { id: "arrows", name: "Arrows", icon: ">", stack: 99, type: "equipment", slot: "ammo", damage: 1, skill: "archer", value: 1 },
   "throwing-knives": { id: "throwing-knives", name: "Throwing Knives", icon: "K", stack: 99, type: "equipment", slot: "ammo", damage: 1, skill: "ninja", value: 2 },
+  "wolf-pelt": { id: "wolf-pelt", name: "Wolf Pelt", icon: "P", stack: 99, type: "material", value: 18 },
 };
 
 export function sellPrice(id: ItemId): number {

@@ -10,7 +10,8 @@ import { createPlayer } from "./player.ts";
 import { buildTown } from "./town.ts";
 import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
-import { createMurklets, murkletBump } from "./enemies.ts";
+import { createMurklets, createWolves, murkletBump } from "./enemies.ts";
+import { buildMountains } from "./mountains.ts";
 import { createNodes, relocateFishSpot, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
 import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
@@ -40,6 +41,7 @@ type DebugApi = {
   clickWorld: (x: number, z: number) => void;
   clickNpc: (name: string) => void;
   clickHostile: () => void;
+  clickEnemy: (id: string) => void;
   standNearHostile: () => void;
   heal: () => void;
   demoCast: (slot: number) => void;
@@ -140,7 +142,8 @@ export function startGame(root: HTMLElement): void {
 
   const town = buildTown();
   const field = buildField();
-  scene.add(town.group, field.group);
+  const mountains = buildMountains();
+  scene.add(town.group, field.group, mountains.group);
 
   const params = new URLSearchParams(window.location.search);
   const spawn = params.get("spawn");
@@ -162,17 +165,23 @@ export function startGame(root: HTMLElement): void {
   } else if (spawn === "bridge") {
     state.x = 14;
     state.z = 42;
+  } else if (spawn === "mountains") {
+    state.x = 4;
+    state.z = 150;
+  } else if (spawn === "cave") {
+    state.x = 8;
+    state.z = 196;
   }
 
   const player = createPlayer();
   player.position.set(state.x, 0, state.z);
   scene.add(player.group);
 
-  const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles];
+  const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles, ...mountains.obstacles];
   const grid = new WalkGrid();
   grid.rebuild(obstacles);
 
-  const enemies = createMurklets();
+  const enemies = [...createMurklets(), ...createWolves()];
   const enemyRoot = new THREE.Group();
   for (const enemy of enemies) {
     enemyRoot.add(enemy.group);
@@ -1002,8 +1011,13 @@ export function startGame(root: HTMLElement): void {
     if (!enemy) {
       return;
     }
-    state.gold += 3;
-    inventory.addGold(3);
+    const wolf = enemy.name.includes("Wolf");
+    const goldDrop = enemy.name === "Alpha Wolf" ? 12 : wolf ? 6 : 3;
+    state.gold += goldDrop;
+    inventory.addGold(goldDrop);
+    if (wolf) {
+      inventory.add("wolf-pelt", enemy.name === "Alpha Wolf" ? 2 : 1);
+    }
     if (slot === 1 && equipment.weapon?.id === "wooden-boomerang") {
       addSkillXp(state, "hunter", 10);
       addSkillXp(state, "warrior", 4);
@@ -1017,7 +1031,10 @@ export function startGame(root: HTMLElement): void {
     } else if (slot === 4) {
       addSkillXp(state, "druid", 12);
     }
-    floatText("+3 gold", "gold", enemy.group.position.x, enemy.group.position.z);
+    floatText(`+${goldDrop} gold`, "gold", enemy.group.position.x, enemy.group.position.z);
+    if (wolf) {
+      floatText(enemy.name === "Alpha Wolf" ? "+2 Wolf Pelt" : "+1 Wolf Pelt", "loot", enemy.group.position.x, enemy.group.position.z);
+    }
     levelBanner.textContent = `Total level ${totalLevel(state)}`;
     levelBanner.classList.add("visible");
     window.setTimeout(() => levelBanner.classList.remove("visible"), 1200);
@@ -1353,6 +1370,12 @@ export function startGame(root: HTMLElement): void {
     fishing: () => fishingRig.active(),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
+      if (hostile) {
+        handleInteract(hostile);
+      }
+    },
+    clickEnemy: (id) => {
+      const hostile = registry.get(id);
       if (hostile) {
         handleInteract(hostile);
       }
@@ -1770,6 +1793,7 @@ export function startGame(root: HTMLElement): void {
     debug.hp = state.hp;
     debug.enemyHp = enemies.find((enemy) => enemy.alive)?.hp ?? 0;
 
+    hemi.intensity = zoneAt(player.position.x, player.position.z) === "wolf-den" ? 0.42 : 0.92;
     const zone = zoneAt(player.position.x, player.position.z);
     if (zone !== currentZone) {
       currentZone = zone;

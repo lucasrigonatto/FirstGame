@@ -18,7 +18,7 @@ export const ZONE_NAMES: Record<ZoneId, string> = {
 };
 
 export function zoneAt(x: number, z: number): ZoneId {
-  if (Math.hypot(x - 8, z - 214) < 16) {
+  if (Math.hypot(x - 8, z - 206) < 28) {
     return "wolf-den";
   }
   if (z > 128) {

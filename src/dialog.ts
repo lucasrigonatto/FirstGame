@@ -13,6 +13,7 @@ export const DIALOGS: Record<string, DialogScript> = {
       "Welcome to Havenbrook, traveler. You arrived with the morning wind.",
       "Long ago, riders of a northern kingdom bonded with dragons and kept the high passes.",
       "That bond broke. A quiet shadow has begun to move again beyond the old roads.",
+      "Wolves have taken the north cave. Stay on the mountain path and do not linger at the den.",
       "Click the ground to walk. The yellow line shows the path you chose.",
       "Click a creature to fight it. Click a person, like me, to speak.",
       "WASD also moves you. The mouse wheel zooms the view.",
@@ -80,6 +81,7 @@ export const DIALOGS: Record<string, DialogScript> = {
     lines: [
       "The south field is not safe.",
       "Small marsh-born things hop the grass beyond the gate.",
+      "The north mountains are worse. Grey wolves hunt near the den.",
       "Keep your weapon ready once you pass me.",
     ],
     repeat: [
