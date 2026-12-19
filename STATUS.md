@@ -4,42 +4,41 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 6 in progress — Parts A-C landed; Parts D-J still open**
+**Phase 6 in progress — Parts A-D landed; Parts E-J still open**
 
 Keep: yellow route line, English only, no quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Part C: taller walls, crenellations, corner towers, gate frames, torches, banners, and a guard post.
-- West gate opens onto a dirt path toward the cliff.
-- Murklets are pushed back outside the town walls.
+- Part D: stone roads from the south gate, bridge road, west gate, and north gate.
+- Arched-style stone bridge at x 14 with parapets, pillars, and foam. Ford remains a shallow crossing.
+- Signposts mark South Fields, Bridge, West Cliffs, and North Mountains.
 
 ## Part commits
 
-- Phase 6 A `b4e70cc` map foundation
-- Phase 6 B `66d3d78` town
-- Phase 6 C this commit
+- Phase 6 A `b4e70cc`
+- Phase 6 B `66d3d78`
+- Phase 6 C `287a8d8`
+- Phase 6 D this commit
 
 ## Performance
 
-- Before expansion: FPS 148, draws 459.
-- After Part C: town FPS 74, draws 608-813 depending on view. West gate view FPS 114, draws 623.
-- Path through the south gate: 3.2ms. Path toward the west gate: 6.6ms.
+- Bridge view after crossing: FPS 128, draws 464, path 1.4ms.
+- Later bridge view: FPS 70, draws 620.
 
 ## Acceptance notes
 
-- Hero walked out through the south gate to z 39.8.
-- West gate screenshot showed an open passage and the dirt path.
-- Walls show crenellations and corner towers.
+- Hero spawned at 14, 42 and walked across the bridge to 14, 55.8.
+- Ford is still visible beside the bridge.
 
 ## Known bugs / limits
 
-- West dirt path sits a little north of the gate center. Part D replaces it with the stone road.
+- Roadside lanterns and field fences are still sparse.
 - No quests.
 
 ## Questions for Appa
 
-- Please walk out the west gate. Does the passage stay open and readable?
+- Please cross the bridge and the ford. Does the bridge read as stone?
 
 ## Notes for Appa
 

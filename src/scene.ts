@@ -159,6 +159,9 @@ export function startGame(root: HTMLElement): void {
   } else if (spawn === "cliff") {
     state.x = -38.5;
     state.z = 62;
+  } else if (spawn === "bridge") {
+    state.x = 14;
+    state.z = 42;
   }
 
   const player = createPlayer();

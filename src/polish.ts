@@ -98,6 +98,33 @@ export function createSky(): THREE.Mesh {
   return sky;
 }
 
+export function makeRoadTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Canvas 2D unavailable");
+  }
+  ctx.fillStyle = "#c8c0b4";
+  ctx.fillRect(0, 0, 128, 128);
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 8; x += 1) {
+      const shade = 168 + ((x * 17 + y * 11) % 36);
+      ctx.fillStyle = `rgb(${shade}, ${shade - 4}, ${shade - 12})`;
+      ctx.fillRect(x * 16 + 1, y * 16 + 1, 14, 14);
+    }
+  }
+  ctx.fillStyle = "rgba(90, 78, 64, 0.28)";
+  ctx.fillRect(52, 0, 24, 128);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 10);
+  return texture;
+}
+
 export function makePathTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 128;

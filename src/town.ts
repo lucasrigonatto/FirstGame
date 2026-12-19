@@ -264,7 +264,8 @@ function makeWalls(obstacles: Obstacle[]): THREE.Group {
   const half = TOWN_HALF;
 
   const segments: Array<[number, number, number, number]> = [
-    [0, -half, half * 2 + thick, thick],
+    [-((half + 2.6) / 2), -half, half - 2.6, thick],
+    [(half + 2.6) / 2, -half, half - 2.6, thick],
     [half, 0, thick, half * 2 + thick],
     [-(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],
     [(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],

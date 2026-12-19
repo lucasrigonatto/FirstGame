@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { contactDisc, createWaterMaterial, makePathTexture } from "./polish.ts";
+import { contactDisc, createWaterMaterial, makeRoadTexture } from "./polish.ts";
+import { createNameTag } from "./nametag.ts";
 import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
 
@@ -62,7 +63,10 @@ function scatter(
 
 function blocked(x: number, z: number): boolean {
   if (z < 36 && Math.abs(x) < 35) return true;
-  if (Math.abs(x) < 3.2 && z > 32 && z < 74) return true;
+  if (Math.abs(x) < 3.2 && z > 32 && z < 140) return true;
+  if (Math.abs(x - 14) < 3 && z > 48 && z < 80) return true;
+  if (Math.abs(z) < 3 && x < -32 && x > -70) return true;
+  if (Math.abs(x) < 3 && z < -32 && z > -110) return true;
   if (z > 44.4 && z < 51.6) return true;
   if (Math.hypot(x - 16.5, z - 64) < 6.1) return true;
   return false;
@@ -98,24 +102,46 @@ export function buildField(): WorldBuild {
   grass.receiveShadow = true;
   group.add(grass);
 
-  const pathMap = makePathTexture();
-  pathMap.repeat.set(1, 8);
-  const path = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 40),
-    new THREE.MeshStandardMaterial({ map: pathMap, roughness: 0.95, transparent: true, depthWrite: false }),
-  );
-  path.rotation.x = -Math.PI / 2;
-  path.position.set(0, 0.03, 54);
-  const westPath = new THREE.Mesh(
-    new THREE.PlaneGeometry(28, 4.2),
-    new THREE.MeshStandardMaterial({ color: 0xa67a45, roughness: 0.95 }),
-  );
-  westPath.rotation.x = -Math.PI / 2;
-  westPath.position.set(-48, 0.03, 8);
-  westPath.receiveShadow = true;
-  group.add(westPath);
-  path.receiveShadow = true;
-  group.add(path);
+  const roadMap = makeRoadTexture();
+  const addRoad = (x: number, z: number, w: number, d: number, yaw = 0): void => {
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ map: roadMap, roughness: 0.92 }),
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.z = yaw;
+    road.position.set(x, 0.032, z);
+    road.receiveShadow = true;
+    group.add(road);
+  };
+  addRoad(0, 62, 5.4, 56);
+  addRoad(14, 62, 4.6, 28);
+  addRoad(-52, 0, 36, 4.6);
+  addRoad(0, -70, 4.6, 70);
+  addRoad(0, 110, 5.2, 48);
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x6f675f, roughness: 0.9 });
+  for (const x of [-2.9, 2.9]) {
+    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 56), edgeMat);
+    edge.position.set(x, 0.06, 62);
+    group.add(edge);
+  }
+  const sign = (x: number, z: number, label: string): void => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x6b4226 }));
+    post.position.set(x, 0.9, z);
+    group.add(post);
+    const tag = createNameTag(label);
+    tag.position.set(x, 2.2, z);
+    group.add(tag);
+  };
+  sign(4.2, 38, "South Fields");
+  sign(16.8, 42, "Bridge");
+  sign(-38, 3.2, "West Cliffs");
+  sign(3.2, -40, "North Mountains");
+  for (const z of [40, 70, 100]) {
+    const mile = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.7, 6), edgeMat);
+    mile.position.set(-3.6, 0.35, z);
+    group.add(mile);
+  }
 
   const river = new THREE.Mesh(new THREE.PlaneGeometry(90, 6.2), riverMat);
   river.rotation.x = -Math.PI / 2;
@@ -161,8 +187,40 @@ export function buildField(): WorldBuild {
 
   obstacles.push(
     { kind: "aabb", minX: -46, maxX: -3.3, minZ: 45.1, maxZ: 50.9 },
-    { kind: "aabb", minX: 3.3, maxX: 46, minZ: 45.1, maxZ: 50.9 },
+    { kind: "aabb", minX: 3.3, maxX: 11.2, minZ: 45.1, maxZ: 50.9 },
+    { kind: "aabb", minX: 16.8, maxX: 46, minZ: 45.1, maxZ: 50.9 },
   );
+
+  const bridge = new THREE.Group();
+  bridge.position.set(14, 0, 48);
+  const stone = new THREE.MeshStandardMaterial({ color: 0xb7aa98, roughness: 0.86 });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 8.2), stone);
+  deck.position.y = 0.42;
+  deck.receiveShadow = true;
+  deck.castShadow = true;
+  bridge.add(deck);
+  for (const x of [-2.5, 2.5]) {
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 8.2), stone);
+    parapet.position.set(x, 0.85, 0);
+    parapet.castShadow = true;
+    bridge.add(parapet);
+  }
+  for (const z of [-2.2, 2.2]) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 1.3, 8), stone);
+    pillar.position.set(0, 0.2, z);
+    bridge.add(pillar);
+    const foam = new THREE.Mesh(
+      new THREE.RingGeometry(0.5, 0.85, 12),
+      new THREE.MeshBasicMaterial({ color: 0xe8f7ff, transparent: true, opacity: 0.55, depthWrite: false }),
+    );
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(0, 0.08, z);
+    bridge.add(foam);
+  }
+  const moss = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.9 }));
+  moss.position.set(0, 0.12, 3.9);
+  bridge.add(moss);
+  group.add(bridge);
 
   const pond = new THREE.Mesh(new THREE.CircleGeometry(5.4, 32), pondMat);
   pond.rotation.x = -Math.PI / 2;
