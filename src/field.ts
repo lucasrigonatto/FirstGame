@@ -30,35 +30,6 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   return group;
 }
 
-function makeRock(x: number, z: number, scale: number, ore: boolean): THREE.Group {
-  const group = new THREE.Group();
-  group.position.set(x, 0, z);
-  const rock = new THREE.Mesh(
-    new THREE.DodecahedronGeometry(0.7 * scale, 0),
-    std(ore ? 0x7d7468 : 0x8b8680, 0.92),
-  );
-  rock.position.y = 0.45 * scale;
-  rock.rotation.set(0.3, x, 0.2);
-  rock.castShadow = true;
-  rock.receiveShadow = true;
-  group.add(rock);
-  if (ore) {
-    const crystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.18 * scale, 0),
-      new THREE.MeshStandardMaterial({
-        color: 0xd08a3a,
-        emissive: 0x8a4a12,
-        emissiveIntensity: 0.35,
-        roughness: 0.35,
-        metalness: 0.4,
-      }),
-    );
-    crystal.position.set(0.15, 0.7 * scale, 0.1);
-    group.add(crystal);
-  }
-  return group;
-}
-
 export function buildField(): WorldBuild {
   const group = new THREE.Group();
   const obstacles: Obstacle[] = [];
@@ -184,18 +155,28 @@ export function buildField(): WorldBuild {
     obstacles.push({ kind: "circle", x, z, r: 0.55 * scale });
   }
 
-  const rocks: Array<[number, number, number, boolean]> = [
-    [-14, 58, 1.2, true],
-    [-16.4, 60.2, 0.9, true],
-    [-12.2, 61, 0.8, false],
-    [-18, 66, 1.1, true],
-    [8, 72, 1, false],
-    [-4, 76, 0.85, true],
-    [28, 68, 1.15, false],
-  ];
-  for (const [x, z, scale, ore] of rocks) {
-    group.add(makeRock(x, z, scale, ore));
-    obstacles.push({ kind: "circle", x, z, r: 0.7 * scale });
+  const cliff = new THREE.Mesh(
+    new THREE.BoxGeometry(2.2, 4.2, 14),
+    new THREE.MeshStandardMaterial({ color: 0x8a8178, roughness: 0.92 }),
+  );
+  cliff.position.set(42, 2.1, 62);
+  cliff.castShadow = true;
+  cliff.receiveShadow = true;
+  group.add(cliff);
+  obstacles.push({ kind: "aabb", minX: 40.6, maxX: 43.4, minZ: 55, maxZ: 69 });
+
+  const veinZs = [57.2, 60.4, 63.6, 66.6];
+  for (const z of veinZs) {
+    const vein = new THREE.Mesh(
+      new THREE.BoxGeometry(0.3, 0.8, 1.1),
+      new THREE.MeshStandardMaterial({
+        color: 0xc4843a,
+        emissive: 0x6a3a10,
+        emissiveIntensity: 0.25,
+      }),
+    );
+    vein.position.set(40.7, 1.6, z);
+    group.add(vein);
   }
 
   return {

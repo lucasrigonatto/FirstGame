@@ -4,30 +4,32 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part E — skills 1-999 and local save**
+**Phase 3 Part F — inventory and gathering**
 
-Parts F-H are not started yet.
+Parts G-H are not started yet.
 
 ## What was just done
 
-- Added 9 combat skills and 5 life skills, each from level 1 to 999.
-- Level is derived from XP. The curve is documented in `docs/SKILLS.md`.
-- Power Slash trains Swordsman and a smaller Warrior share. Taking hits trains Tank.
-- K panel shows all 14 skills, level, progress, and total level.
-- Save uses versioned `localStorage`. A corrupt save starts a new game.
+- Inventory is a 5x6 grid, toggled with I. Items stack to 99. Gold stacks to 999.
+- Field pines can be chopped for logs. A tree falls after its hidden 10-20 yield and returns after 30s.
+- A workbench by the forge crafts planks, a wooden shield, and a wooden boomerang.
+- Pond fishing gives Lake Trout. River fishing gives River Salmon. Spots move after 10-20 catches.
+- Ground ore rocks were removed. A cliff wall has copper veins that never deplete. Mining ticks every 2.4s.
+- One town campfire cooks raw fish. Low-level cooks can burn.
 
 ## What is next
 
-Part F: inventory and gathering.
+Part G: food versus potions.
 
 ## Known bugs / limits
 
-- Inventory, gathering, food, and potions are not in yet.
+- Eating and potions are not wired yet.
+- Tree chop was verified: 5 logs after reaching a pine.
 
 ## Questions for Appa
 
-- None for Part E.
+- None for Part F.
 
 ## Notes for Appa
 
-- Skill list is in `docs/SKILLS.md`.
+- No quests. No new regions.

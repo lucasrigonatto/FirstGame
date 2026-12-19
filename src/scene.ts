@@ -11,6 +11,8 @@ import { buildTown } from "./town.ts";
 import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
 import { createMurklets, murkletBump } from "./enemies.ts";
+import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
+import { Inventory, ITEMS, type ItemId } from "./inventory.ts";
 import type { Obstacle } from "./world.ts";
 
 const YAW = Math.PI / 4;
@@ -28,6 +30,8 @@ type DebugApi = {
   clickWorld: (x: number, z: number) => void;
   clickNpc: (name: string) => void;
   clickHostile: () => void;
+  clickNode: (id: string) => void;
+  logs: () => number;
   holdKey: (code: string, down: boolean) => void;
   pressSkill: (slot: number) => void;
   hp: number;
@@ -116,6 +120,81 @@ export function startGame(root: HTMLElement): void {
   levelBanner.className = "level-banner";
   root.appendChild(levelBanner);
 
+  const inventory = new Inventory();
+  inventory.gold = state.gold;
+  const nodes = createNodes();
+  const nodeRoot = new THREE.Group();
+  scene.add(nodeRoot);
+  const nodeMeshes = new Map<string, THREE.Object3D>();
+
+  const makeProxy = (node: GatherNode): THREE.Mesh => {
+    const color =
+      node.kind === "tree" ? 0x2f7d3a :
+      node.kind === "vein" ? 0xc4843a :
+      node.kind === "campfire" ? 0xff8a3a :
+      node.kind === "workbench" ? 0x8a5a32 : 0x3d9fd4;
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.45, node.kind === "tree" ? 2.2 : 0.4, 10),
+      new THREE.MeshStandardMaterial({ color, transparent: true, opacity: node.kind === "tree" ? 0.05 : 0.9 }),
+    );
+    mesh.position.set(node.x, node.kind === "tree" ? 1.1 : 0.3, node.z);
+    return mesh;
+  };
+
+  for (const node of nodes) {
+    const proxy = makeProxy(node);
+    nodeRoot.add(proxy);
+    nodeMeshes.set(node.id, proxy);
+  }
+
+  const invPanel = document.createElement("div");
+  invPanel.className = "inv-panel hidden";
+  root.appendChild(invPanel);
+  const craftPanel = document.createElement("div");
+  craftPanel.className = "craft-panel hidden";
+  craftPanel.innerHTML = `
+    <h2>Workbench</h2>
+    <button data-recipe="plank" type="button">2 Logs → Plank</button>
+    <button data-recipe="shield" type="button">3 Planks → Wooden Shield</button>
+    <button data-recipe="boomerang" type="button">2 Planks + 1 Log → Wooden Boomerang</button>
+  `;
+  root.appendChild(craftPanel);
+  craftPanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("button");
+    const recipe = button?.dataset.recipe;
+    if (recipe === "plank" && inventory.remove("logs", 2) && inventory.add("plank", 1)) {
+      addSkillXp(state, "artisan", 8);
+    } else if (recipe === "shield" && inventory.remove("plank", 3) && inventory.add("wooden-shield", 1)) {
+      addSkillXp(state, "artisan", 10);
+    } else if (
+      recipe === "boomerang" &&
+      inventory.count("plank") >= 2 &&
+      inventory.count("logs") >= 1 &&
+      inventory.remove("plank", 2) &&
+      inventory.remove("logs", 1) &&
+      inventory.add("wooden-boomerang", 1)
+    ) {
+      addSkillXp(state, "artisan", 12);
+    } else if (recipe) {
+      showMessage("Missing materials");
+    }
+    renderInventory();
+  });
+  const message = document.createElement("div");
+  message.className = "game-message";
+  root.appendChild(message);
+  const showMessage = (text: string): void => {
+    message.textContent = text;
+    message.classList.add("visible");
+    window.setTimeout(() => message.classList.remove("visible"), 1400);
+  };
+  const renderInventory = (): void => {
+    invPanel.innerHTML = `<h2>Inventory</h2><div class="inv-grid">${inventory.slots
+      .map((slot) => `<div class="inv-slot">${slot ? `${ITEMS[slot.id].icon}<span>${slot.count}</span>` : ""}</div>`)
+      .join("")}</div><div class="inv-gold">Gold ${inventory.gold}</div>`;
+  };
+  renderInventory();
+
   const registry = new InteractRegistry();
   for (const npc of town.npcs) {
     registry.add({
@@ -125,6 +204,18 @@ export function startGame(root: HTMLElement): void {
       object: npc.group,
       radius: 0.7,
       getPosition: () => ({ x: npc.group.position.x, z: npc.group.position.z }),
+    });
+  }
+  for (const node of nodes) {
+    const proxy = nodeMeshes.get(node.id);
+    if (!proxy) continue;
+    registry.add({
+      id: node.id,
+      kind: "node",
+      name: node.name,
+      object: proxy,
+      radius: 0.8,
+      getPosition: () => ({ x: node.x, z: node.z }),
     });
   }
   for (const enemy of enemies) {
@@ -219,6 +310,10 @@ export function startGame(root: HTMLElement): void {
   let armedSlot: number | null = null;
   let pendingNpc: Interactable | null = null;
   let pendingSkill: number | null = null;
+  let pendingNode: GatherNode | null = null;
+  let activeNode: GatherNode | null = null;
+  let gatherReady = 0;
+  let fishWait = 0;
   let autoAttack = false;
   let attackReady = 0;
   let hitPauseUntil = 0;
@@ -341,6 +436,7 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     state.gold += 3;
+    inventory.addGold(3);
     if (slot === 1) {
       addSkillXp(state, "swordsman", 10);
       addSkillXp(state, "warrior", 4);
@@ -433,6 +529,24 @@ export function startGame(root: HTMLElement): void {
       }
       return;
     }
+    if (item.kind === "node") {
+      const node = nodes.find((entry) => entry.id === item.id);
+      if (!node) {
+        return;
+      }
+      pendingNpc = null;
+      autoAttack = false;
+      if (node.kind === "workbench") {
+        pendingNode = node;
+        pathToInteractable(item, 2.2);
+        return;
+      }
+      activeNode = node;
+      gatherReady = 0;
+      fishWait = node.kind.startsWith("fish") ? 2 + Math.random() * 3 : 0;
+      pathToInteractable(item, 2.2);
+      return;
+    }
     if (item.kind === "hostile") {
       pendingNpc = null;
       selectTarget(item);
@@ -444,6 +558,10 @@ export function startGame(root: HTMLElement): void {
   window.addEventListener("keydown", (event) => {
     if (event.code === "KeyK" && !event.repeat) {
       ui.toggleSkills();
+    }
+    if (event.code === "KeyI" && !event.repeat) {
+      invPanel.classList.toggle("hidden");
+      renderInventory();
     }
     if (event.code === "Escape") {
       disarm();
@@ -476,7 +594,7 @@ export function startGame(root: HTMLElement): void {
 
   renderer.domElement.addEventListener("pointermove", (event) => {
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot]);
     if (!picked) {
       hoverRing.visible = false;
       setCursor(armedSlot !== null ? "armed" : null);
@@ -496,7 +614,7 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot]);
     if (picked) {
       handleInteract(picked);
       return;
@@ -506,6 +624,8 @@ export function startGame(root: HTMLElement): void {
       clearTarget();
       pendingNpc = null;
       autoAttack = false;
+      activeNode = null;
+      pendingNode = null;
       dialog.close();
       issueMove(hit.x, hit.z);
     }
@@ -555,6 +675,13 @@ export function startGame(root: HTMLElement): void {
         handleInteract(npc);
       }
     },
+    clickNode: (id) => {
+      const item = registry.get(id);
+      if (item) {
+        handleInteract(item);
+      }
+    },
+    logs: () => inventory.count("logs"),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
       if (hostile) {
@@ -587,7 +714,7 @@ export function startGame(root: HTMLElement): void {
     field.update(time, dt);
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
-      saveGame(state);
+      saveGame(state, inventory.slots);
     }
     ui.update(player.position.x, player.position.z, {
       hp: state.hp,
@@ -622,6 +749,90 @@ export function startGame(root: HTMLElement): void {
           autoAttack = false;
           clearTarget();
         }
+      }
+    }
+
+    if (pendingNode && Math.hypot(player.position.x - pendingNode.x, player.position.z - pendingNode.z) < 2.4 && !player.isPathing()) {
+      craftPanel.classList.remove("hidden");
+      pendingNode = null;
+    }
+
+    if (activeNode && !player.isPathing() && Math.hypot(player.position.x - activeNode.x, player.position.z - activeNode.z) < 2.6) {
+      if (activeNode.kind === "tree" && time >= gatherReady) {
+        if (!inventory.add("logs", 1)) {
+          showMessage("Inventory full");
+          activeNode = null;
+        } else {
+          addSkillXp(state, "woodcutting", 8);
+          activeNode.yieldLeft -= 1;
+          gatherReady = time + 1.2;
+          renderInventory();
+          if (activeNode.yieldLeft <= 0) {
+            const mesh = nodeMeshes.get(activeNode.id);
+            if (mesh) mesh.visible = false;
+            activeNode.respawnAt = time + 30;
+            activeNode = null;
+          }
+        }
+      } else if (activeNode.kind === "vein" && time >= gatherReady) {
+        if (!inventory.add("copper-ore", 1)) {
+          showMessage("Inventory full");
+          activeNode = null;
+        } else {
+          addSkillXp(state, "mining", 8);
+          gatherReady = time + 2.4;
+          renderInventory();
+        }
+      } else if ((activeNode.kind === "fish-pond" || activeNode.kind === "fish-river") && time >= gatherReady) {
+        if (fishWait > 0) {
+          fishWait -= rawDt;
+        } else {
+          const fish: ItemId = activeNode.kind === "fish-pond" ? "lake-trout" : "river-salmon";
+          if (!inventory.add(fish, 1)) {
+            showMessage("Inventory full");
+            activeNode = null;
+          } else {
+            addSkillXp(state, "fishing", 8);
+            activeNode.yieldLeft -= 1;
+            renderInventory();
+            fishWait = 2 + Math.random() * 3;
+            if (activeNode.yieldLeft <= 0) {
+              activeNode.yieldLeft = rollYield();
+              if (activeNode.kind === "fish-pond") {
+                activeNode.x = 14 + Math.random() * 5;
+                activeNode.z = 57.5 + Math.random() * 2;
+              } else {
+                activeNode.x = 4 + Math.random() * 8;
+                activeNode.z = 44.2;
+              }
+              const mesh = nodeMeshes.get(activeNode.id);
+              mesh?.position.set(activeNode.x, 0.3, activeNode.z);
+              activeNode = null;
+            }
+          }
+        }
+      } else if (activeNode.kind === "campfire" && time >= gatherReady) {
+        const raw: ItemId | null = inventory.count("lake-trout") > 0 ? "lake-trout" : inventory.count("river-salmon") > 0 ? "river-salmon" : null;
+        if (!raw) {
+          showMessage("You need raw fish");
+          activeNode = null;
+        } else {
+          inventory.remove(raw, 1);
+          const burned = Math.random() < 0.35;
+          inventory.add(burned ? "burnt-fish" : raw === "lake-trout" ? "cooked-lake-trout" : "cooked-river-salmon", 1);
+          addSkillXp(state, "cooking", 8);
+          gatherReady = time + 1.4;
+          renderInventory();
+        }
+      }
+    }
+
+    for (const node of nodes) {
+      if (node.kind === "tree" && node.respawnAt > 0 && time >= node.respawnAt) {
+        node.yieldLeft = rollYield();
+        node.respawnAt = 0;
+        const mesh = nodeMeshes.get(node.id);
+        if (mesh) mesh.visible = true;
       }
     }
 
@@ -742,6 +953,8 @@ export function startGame(root: HTMLElement): void {
       clearTarget();
       disarm();
       autoAttack = false;
+      activeNode = null;
+      pendingNode = null;
       castSlot = null;
       dialog.close();
     }
