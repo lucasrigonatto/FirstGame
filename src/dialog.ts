@@ -56,24 +56,22 @@ export const DIALOGS: Record<string, DialogScript> = {
     id: "lila",
     name: "Lila",
     lines: [
-      "Fresh goods, fair weight. I buy what the field gives you.",
+      "Fresh goods, fair weight. I sell gathering tools and buy what the field gives you.",
       "Logs, fish, ore. Bring them when your pack is heavy.",
     ],
     repeat: [
-      "My stall is open.",
-      "I will buy field goods when the shop is ready.",
+      "My stall is open. Tools on the left, field goods if you need them.",
     ],
   },
   pim: {
     id: "pim",
     name: "Pim",
     lines: [
-      "I sell what travelers forget to carry.",
-      "Come back when you have something worth trading.",
+      "I sell what travelers forget to carry: blades, shields, and a quick potion.",
+      "Look over the combat goods. Gold first, then the pack.",
     ],
     repeat: [
-      "Still here.",
-      "A full pack is a good problem.",
+      "Combat goods, same as before. Pick what you need.",
     ],
   },
   "guard-bren": {

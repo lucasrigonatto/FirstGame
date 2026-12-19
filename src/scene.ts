@@ -12,7 +12,8 @@ import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
 import { createMurklets, murkletBump } from "./enemies.ts";
 import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
-import { Inventory, ITEMS, type ItemId } from "./inventory.ts";
+import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
+import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
@@ -50,6 +51,8 @@ type DebugApi = {
   pressSkill: (slot: number) => void;
   hp: number;
   enemyHp: number;
+  gold: () => number;
+  giveGold: (amount: number) => void;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -96,6 +99,10 @@ export function startGame(root: HTMLElement): void {
       player.applyGear(equipment);
       renderInventory();
       showMessage("Elder Rowan gives you potions and starter tools");
+    }
+    const shop = shopForNpc(id);
+    if (shop) {
+      openShop(shop);
     }
   });
 
@@ -386,6 +393,75 @@ export function startGame(root: HTMLElement): void {
     message.classList.add("visible");
     window.setTimeout(() => message.classList.remove("visible"), 1400);
   };
+  const shopPanel = document.createElement("div");
+  shopPanel.className = "shop-panel hidden";
+  root.appendChild(shopPanel);
+  let activeShop: ShopDef | null = null;
+  let shopTab: "buy" | "sell" = "buy";
+  let openShopNpc: { x: number; z: number } | null = null;
+  const refreshShop = (): void => {
+    if (!activeShop) {
+      return;
+    }
+    shopPanel.innerHTML = renderShop(activeShop, shopTab, inventory.gold, inventory.slots);
+  };
+  const openShop = (shop: ShopDef): void => {
+    activeShop = shop;
+    shopTab = "buy";
+    const npc = town.npcs.find((entry) => entry.id === shop.id);
+    openShopNpc = npc ? { x: npc.def.x, z: npc.def.z } : null;
+    shopPanel.classList.remove("hidden");
+    refreshShop();
+  };
+  const closeShop = (): void => {
+    activeShop = null;
+    openShopNpc = null;
+    shopPanel.classList.add("hidden");
+  };
+  const syncGold = (): void => {
+    state.gold = inventory.gold;
+    renderInventory();
+    refreshShop();
+  };
+  shopPanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("button");
+    if (!button || !activeShop) {
+      return;
+    }
+    if (button.dataset.tab === "buy" || button.dataset.tab === "sell") {
+      shopTab = button.dataset.tab;
+      refreshShop();
+      return;
+    }
+    if (button.dataset.buy) {
+      const id = button.dataset.buy as ItemId;
+      const price = ITEMS[id].value;
+      if (inventory.gold < price) {
+        showMessage("Not enough gold");
+        return;
+      }
+      if (!inventory.add(id, 1)) {
+        showMessage("Inventory full");
+        return;
+      }
+      inventory.gold -= price;
+      syncGold();
+      showMessage(`Bought ${ITEMS[id].name}`);
+      return;
+    }
+    if (button.dataset.sell) {
+      const index = Number(button.dataset.sell);
+      const slot = inventory.slots[index];
+      if (!slot) {
+        return;
+      }
+      const price = sellPrice(slot.id);
+      inventory.remove(slot.id, 1);
+      inventory.gold = Math.min(9999, inventory.gold + price);
+      syncGold();
+      showMessage(`Sold ${ITEMS[slot.id].name} for ${price}g`);
+    }
+  });
   const renderInventory = (): void => {
     invPanel.innerHTML = `<h2>Inventory</h2><div class="inv-grid">${inventory.slots
       .map((slot) => `<div class="inv-slot">${slot ? `${ITEMS[slot.id].icon}<span>${slot.count}</span>` : ""}</div>`)
@@ -492,14 +568,20 @@ export function startGame(root: HTMLElement): void {
       equipFromInventory(index);
       return;
     }
-    if (def.type === "potion" && def.instantHeal) {
+    if (def.type === "potion" && (def.instantHeal || def.manaHeal)) {
       if (now < potionReady) {
         return;
       }
       inventory.remove(slot.id, 1);
-      state.hp = Math.min(state.maxHp, state.hp + def.instantHeal);
+      if (def.instantHeal) {
+        state.hp = Math.min(state.maxHp, state.hp + def.instantHeal);
+        floatText(`+${def.instantHeal}`, "heal", player.position.x, player.position.z);
+      }
+      if (def.manaHeal) {
+        state.mp = Math.min(state.maxMp, state.mp + def.manaHeal);
+        floatText(`+${def.manaHeal} MP`, "heal", player.position.x, player.position.z);
+      }
       potionReady = now + 1;
-      floatText(`+${def.instantHeal}`, "heal", player.position.x, player.position.z);
       renderInventory();
       return;
     }
@@ -880,15 +962,15 @@ export function startGame(root: HTMLElement): void {
         pathToInteractable(item, 2.2);
         return;
       }
-      if (node.kind === "tree" && equipment.axe?.id !== "bronze-axe") {
+      if (node.kind === "tree" && !isAxe(equipment.axe?.id)) {
         showMessage("You need an axe equipped.");
         return;
       }
-      if (node.kind === "vein" && equipment.pickaxe?.id !== "bronze-pickaxe") {
+      if (node.kind === "vein" && !isPickaxe(equipment.pickaxe?.id)) {
         showMessage("You need a pickaxe equipped.");
         return;
       }
-      if ((node.kind === "fish-pond" || node.kind === "fish-river") && equipment.rod?.id !== "fishing-rod") {
+      if ((node.kind === "fish-pond" || node.kind === "fish-river") && !isRod(equipment.rod?.id)) {
         showMessage("You need a fishing rod equipped.");
         return;
       }
@@ -926,6 +1008,7 @@ export function startGame(root: HTMLElement): void {
       disarm();
       clearTarget();
       pendingNpc = null;
+      closeShop();
       dialog.close();
       if (craftQueue.length > 0) {
         stopCraft(true);
@@ -1069,6 +1152,12 @@ export function startGame(root: HTMLElement): void {
       renderInventory();
     },
     potions: () => inventory.count("minor-health-potion"),
+    gold: () => inventory.gold,
+    giveGold: (amount) => {
+      inventory.gold = Math.min(9999, inventory.gold + amount);
+      state.gold = inventory.gold;
+      renderInventory();
+    },
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
       if (hostile) {
@@ -1265,7 +1354,7 @@ export function startGame(root: HTMLElement): void {
         } else {
           addSkillXp(state, "woodcutting", 8);
           activeNode.yieldLeft -= 1;
-          gatherReady = time + 1.2;
+          gatherReady = time + 1.2 * (ITEMS[equipment.axe?.id ?? "bronze-axe"].gatherScale ?? 1);
           renderInventory();
           if (activeNode.yieldLeft <= 0) {
             const mesh = nodeMeshes.get(activeNode.id);
@@ -1282,7 +1371,7 @@ export function startGame(root: HTMLElement): void {
           activeNode = null;
         } else {
           addSkillXp(state, "mining", 8);
-          gatherReady = time + 2.4;
+          gatherReady = time + 2.4 * (ITEMS[equipment.pickaxe?.id ?? "bronze-pickaxe"].gatherScale ?? 1);
           renderInventory();
         }
       } else if (activeNode.kind === "fish-pond" || activeNode.kind === "fish-river") {
@@ -1292,7 +1381,7 @@ export function startGame(root: HTMLElement): void {
           fishingRig.cast(activeNode.x, activeNode.z);
           vfx.splat(activeNode.x, activeNode.z);
           fishPhase = "waiting";
-          fishWait = 2 + Math.random() * 3;
+          fishWait = (2 + Math.random() * 3) * (ITEMS[equipment.rod?.id ?? "fishing-rod"].gatherScale ?? 1);
         } else if (fishPhase === "waiting") {
           fishWait -= rawDt;
           if (fishWait <= 0) {
@@ -1336,7 +1425,7 @@ export function startGame(root: HTMLElement): void {
               showMessage("The fish moved to a new spot");
             } else {
               fishPhase = "waiting";
-              fishWait = 2 + Math.random() * 3;
+              fishWait = (2 + Math.random() * 3) * (ITEMS[equipment.rod?.id ?? "fishing-rod"].gatherScale ?? 1);
               fishingRig.cast(activeNode.x, activeNode.z);
             }
           }
@@ -1511,6 +1600,11 @@ export function startGame(root: HTMLElement): void {
       player.setFishing(false);
       biteMark.classList.add("hidden");
       dialog.close();
+      closeShop();
+    }
+
+    if (openShopNpc && Math.hypot(player.position.x - openShopNpc.x, player.position.z - openShopNpc.z) > TALK_RANGE + 1.4) {
+      closeShop();
     }
 
     renderer.render(scene, camera);

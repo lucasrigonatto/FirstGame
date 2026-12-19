@@ -4,50 +4,38 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 4 complete — visible attacks, graphics polish, fishing, workshop, equipment**
+**Phase 5 in progress — Part A shops landed; Parts B-I still open**
 
-Stopped here. No quests, no day/night, no sound, no multiplayer, no new regions.
-Keep: yellow route line, English only.
+Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no new monsters, no map expansion.
 
 ## What was just done
 
-- Part E: equipment panel on C and the Gear button, with fixed tool slots and body slots.
-- Click a pack item to equip it. Click a filled slot to unequip it.
-- Equipped gear changes the hero: weapon or boomerang in hand, shield, helmet, cape, and clothing colors. Tools appear in hand while gathering.
-- Damage, defense, max HP, and max MP show on the equipment panel.
-- Wooden boomerang is a returning thrown weapon and trains Hunter.
-- Save version 2 stores equipment and still loads version 1 saves.
-- Chopping, mining, and fishing now require the matching tool slot.
+- Part A: Pim sells combat goods and Lila sells gathering supplies.
+- Clicking either merchant opens a dialog line, then a shop panel on the right.
+- Buy spends gold. Sell pays 40% of item value. Esc or walking away closes the shop.
+- Iron axe, pickaxe, and fishing rod gather faster than the bronze tools.
 
 ## Part commits
 
-- Phase 3 H `1b76071` cleanup
-- Phase 4 A `b39fa52` visible attacks
-- Phase 4 B `aacf9c6` graphics polish
-- Phase 4 C `ac14333` fishing
-- Phase 4 D `5b23a3d` workshop
-- Phase 4 E this commit
+- Phase 4 E `1ca7ac4` equipment
+- Phase 5 A this commit
 
 ## Acceptance notes
 
-- Every slot type was equipped and unequipped once in a real browser, including shield and boomerang after they were crafted.
-- Chopping with no axe equipped showed `You need an axe equipped.`
-- Boomerang hits reduced a Murklet from 28 to 20 and raised Hunter XP. The returning flight is short, and the automated screenshot did not clearly catch the boomerang in the air.
-- Reload kept the wooden boomerang and wooden shield equipped.
-- Guard Bren dialog still opened after pathing. Click pathfinding still computed a route.
-- Phase 4 screenshots: `docs/screenshots/phase-4-combat.png`, `phase-4-town.png`, `phase-4-field.png`, `phase-4-fishing.png`.
+- Bought a Minor Health Potion from Pim: gold 75 to 65.
+- Bought an Iron Axe from Lila: gold 65 to 20.
+- Sold 5 logs to Lila at 3g each: gold 20 to 35. The save only had 3 logs, so 2 logs were added for the sell check.
+- Reload kept gold 35, the potion, and the iron axe.
 
 ## Known bugs / limits
 
-- The automated browser is slow, so short effects can finish before a screenshot lands.
-- Flame Ritual runes are drawn during the cast; the combat screenshot shows the fire pillar instead.
-- Ammo can be equipped, but throwing knives are not a separate auto-attack yet.
+- Shop icons are still letters until Part B.
 - No quests.
 
 ## Questions for Appa
 
-- Please open Gear with C and swap the wooden sword for the boomerang.
-- Can you see the boomerang leave the hand and return on a normal desktop browser?
+- Please buy one potion from Pim and one iron tool from Lila.
+- Does the shop stay clear of the inventory at the default window size?
 
 ## Notes for Appa
 

@@ -201,7 +201,7 @@ export function createPlayer(): PlayerActor {
   let weaponId: string | null = null;
   const refreshHands = (): void => {
     const showWeapon = gatherTool === null && !fishing;
-    sword.visible = showWeapon && weaponId === "wooden-sword";
+    sword.visible = showWeapon && (weaponId === "wooden-sword" || weaponId === "iron-sword");
     boomerang.visible = showWeapon && weaponId === "wooden-boomerang";
     axe.visible = gatherTool === "axe";
     pick.visible = gatherTool === "pickaxe";
