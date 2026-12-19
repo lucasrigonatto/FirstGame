@@ -4,42 +4,59 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 0 — scaffold and shared AI workflow**
+**Phase 2 — A* click pathfinding, hero placeholder, skills HUD shell**
 
-Waiting for the user's next instruction. Do not start Prompt 2 / combat until the user says so.
+Waiting for the user's next instruction. Do not start combat/enemies until the user says so.
 
 ## What was just done
 
-- Created the public GitHub repository `FirstGame` as a temporary name.
-- Confirmed the local Vite + TypeScript + Three.js project already existed; did not rescaffold over the playable town slice.
-- Added shared collaboration files: `AGENTS.md`, `STATUS.md`, `PROMPTS.md`, `.muse/rules/game.mdc`.
-- Updated `README.md` with the game concept and the Cursor + Appa workflow.
-- The playable build already contains the Prompt 1 slice: isometric camera, Havenbrook, field, player movement, NPCs, and quest markers.
+- Replaced click steering with grid A* in `src/pathfinding.ts`.
+- Grid: `WORLD_BOUNDS`, cell size `0.5`, obstacles inflated by player radius `0.42`.
+- A* uses an octile heuristic, 8 directions, and no diagonal corner cutting.
+- Paths are string-pulled with line-of-sight shortcuts.
+- Clicking a blocked cell walks to the nearest reachable walkable point.
+- Yellow destination ring stays; the planned route stays visible while pathing, then fades for `0.6s`.
+- WASD cancels the path immediately.
+- `collision.ts` remains the movement safety net.
+- Player and NPCs are still procedural placeholders, now with limbs, belt, role hats, idle motion, and a pulsing selection ring.
+- Added `docs/SKILLS.md`, `src/game-state.ts`, and a read-only HUD shell in `src/ui.ts`.
+- Screenshot: `docs/screenshots/phase-2.png`.
+
+## Pathfinding notes
+
+- Grid is built once at boot. `WalkGrid.rebuild()` exists for later dynamic entities.
+- Measured click times in the browser stayed under 16ms after line-of-sight was moved onto the grid. A far-corner click measured about 12ms.
+- Acceptance:
+  - Spawn to south of the river, east side: routed through the gate and ford, arrived cleanly.
+  - Plaza to behind the inn: walked around the building and stopped behind it.
+  - Click in the river: stopped on the bank at about `z = 51.74`.
+  - Click inside the inn: stopped outside at about `(-13.07, -12.24)`.
+  - Far-corner path cancelled by `D`.
+  - Ten rapid clicks all repath in under 16ms; the last target was reached.
 
 ## What is next
 
-Wait. The next phase starts only when the user says so.
-
-Likely next gameplay phase, if requested: Prompt 2 combat and classes. See `HANDOFF.md`.
+Wait. Combat and enemies are the next gameplay phase, and they should reuse this pathfinding.
 
 ## Known bugs / limits
 
-- Click-to-move uses local steering, not full pathfinding.
-- Quest `!` markers are visual only.
-- Mining rocks and the fishing pond are scenery only.
-- Characters are capsule placeholders.
-- Procedural canvas textures change on reload because they use `Math.random()`.
-- No combat, inventory, skills, save, audio, or models yet.
+- Quest `!` markers are still visual only.
+- Mining rocks and the fishing pond are still scenery only.
+- Hotbar and skills panel are display-only.
+- Procedural canvas textures still change on reload.
+- No combat, inventory actions, save, audio, or GLB models yet.
 - GitHub repo name `FirstGame` and working title `Lumenvale` are temporary.
 
 ## Questions for Appa
 
-- None yet.
+- Please review `docs/screenshots/phase-2.png` and `docs/SKILLS.md`.
+- Do the placeholder hero, NPC hats, and HUD shell read clearly enough before combat starts?
+- Any change to class names Bladewarden / Runecaster / Pathfinder before they are implemented?
 
 ## Questions for the user
 
 - When should the temporary repo name `FirstGame` and the working title `Lumenvale` be replaced?
-- Confirm the Cerrado fantasy identity before the next visual phase: biome, town name, and creature names.
+- Confirm the Cerrado fantasy identity before creature design: biome, town name, and monster names.
 
 ## Notes for Appa
 
@@ -47,4 +64,4 @@ Likely next gameplay phase, if requested: Prompt 2 combat and classes. See `HAND
 - Remote name: `FirstGame`
 - Default branch: `main`
 - Read `AGENTS.md` before changing code.
-- Read `HANDOFF.md` for the full Prompt 1 implementation snapshot.
+- Read `docs/SKILLS.md` for the skill and class design.

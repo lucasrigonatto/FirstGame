@@ -2,7 +2,7 @@ import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 export function createNameTag(
   name: string,
-  options: { quest?: boolean; player?: boolean } = {},
+  options: { quest?: boolean; player?: boolean; level?: number } = {},
 ): CSS2DObject {
   const root = document.createElement("div");
   root.className = options.player ? "nametag nametag-player" : "nametag";
@@ -14,12 +14,24 @@ export function createNameTag(
     root.appendChild(marker);
   }
 
+  const row = document.createElement("div");
+  row.className = "nametag-row";
+
   const label = document.createElement("div");
   label.className = "nametag-name";
   label.textContent = name;
-  root.appendChild(label);
+  row.appendChild(label);
+
+  if (options.level !== undefined) {
+    const badge = document.createElement("div");
+    badge.className = "nametag-level";
+    badge.textContent = `Lv ${options.level}`;
+    row.appendChild(badge);
+  }
+
+  root.appendChild(row);
 
   const tag = new CSS2DObject(root);
-  tag.position.set(0, 2.35, 0);
+  tag.position.set(0, 2.55, 0);
   return tag;
 }

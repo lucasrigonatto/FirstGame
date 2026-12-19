@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { resolveMove } from "./collision.ts";
 import { createNameTag } from "./nametag.ts";
+import type { PathPoint } from "./pathfinding.ts";
 import { PLAYER_RADIUS, PLAYER_SPEED, type Obstacle } from "./world.ts";
 
 export type PlayerActor = {
@@ -12,7 +13,9 @@ export type PlayerActor = {
     camera: THREE.Camera,
     obstacles: Obstacle[],
   ) => void;
-  setMoveTarget: (point: THREE.Vector3 | null) => void;
+  setPath: (points: PathPoint[]) => void;
+  clearPath: () => void;
+  isPathing: () => boolean;
 };
 
 export type PlayerInput = {
@@ -20,72 +23,168 @@ export type PlayerInput = {
   z: number;
 };
 
+function mat(color: number, roughness = 0.58): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04 });
+}
+
+function lerpAngle(current: number, target: number, t: number): number {
+  let delta = target - current;
+  while (delta > Math.PI) delta -= Math.PI * 2;
+  while (delta < -Math.PI) delta += Math.PI * 2;
+  return current + delta * t;
+}
+
 export function createPlayer(): PlayerActor {
   const group = new THREE.Group();
   group.position.set(0, 0, 11.5);
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.38, 0.86, 6, 12),
-    new THREE.MeshStandardMaterial({
-      color: 0x2f9e78,
-      roughness: 0.5,
-      metalness: 0.05,
+  const visual = new THREE.Group();
+  group.add(visual);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.48, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0x1a140e,
+      transparent: true,
+      opacity: 0.28,
     }),
   );
-  body.position.y = 0.84;
-  body.castShadow = true;
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.03;
+  group.add(shadow);
 
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0xf3c9a4, roughness: 0.55 }),
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.52, 0.64, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0xf0d36a,
+      transparent: true,
+      opacity: 0.8,
+      side: THREE.DoubleSide,
+    }),
   );
-  head.position.y = 1.62;
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.04;
+  group.add(ring);
+
+  const skin = mat(0xf3c9a4, 0.55);
+  const tunic = mat(0x2f9e78);
+  const pants = mat(0x3d4d6b);
+  const boot = mat(0x3a2a1c, 0.8);
+  const beltMat = mat(0x6a4324, 0.7);
+  const hairMat = mat(0x3b261c, 0.72);
+
+  const leftLeg = new THREE.Group();
+  const rightLeg = new THREE.Group();
+  leftLeg.position.set(-0.14, 0.72, 0);
+  rightLeg.position.set(0.14, 0.72, 0);
+  for (const leg of [leftLeg, rightLeg]) {
+    const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.38, 4, 8), pants);
+    thigh.position.y = -0.22;
+    thigh.castShadow = true;
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.26), boot);
+    shoe.position.set(0, -0.52, 0.04);
+    shoe.castShadow = true;
+    leg.add(thigh, shoe);
+  }
+
+  const hips = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.26), pants);
+  hips.position.y = 0.74;
+  hips.castShadow = true;
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.52, 0.3), tunic);
+  torso.position.y = 1.08;
+  torso.castShadow = true;
+
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.32), beltMat);
+  belt.position.y = 0.84;
+  belt.castShadow = true;
+
+  const leftArm = new THREE.Group();
+  const rightArm = new THREE.Group();
+  leftArm.position.set(-0.34, 1.28, 0);
+  rightArm.position.set(0.34, 1.28, 0);
+  for (const arm of [leftArm, rightArm]) {
+    const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.4, 4, 8), tunic);
+    limb.position.y = -0.24;
+    limb.castShadow = true;
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), skin);
+    hand.position.y = -0.5;
+    arm.add(limb, hand);
+  }
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), skin);
+  head.position.y = 1.56;
   head.castShadow = true;
 
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.31, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
-    new THREE.MeshStandardMaterial({ color: 0x3b261c, roughness: 0.7 }),
+    new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    hairMat,
   );
-  hair.position.y = 1.68;
+  hair.position.y = 1.62;
 
-  group.add(body, head, hair, createNameTag("Você", { player: true }));
+  visual.add(
+    leftLeg,
+    rightLeg,
+    hips,
+    torso,
+    belt,
+    leftArm,
+    rightArm,
+    head,
+    hair,
+  );
+  group.add(createNameTag("Você", { player: true, level: 1 }));
 
-  let moveTarget: THREE.Vector3 | null = null;
-  const facing = new THREE.Vector3(0, 0, -1);
+  let path: PathPoint[] = [];
   const camForward = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   const wish = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  let walkCycle = 0;
+  let swing = 0;
+
+  const clearPath = (): void => {
+    path = [];
+  };
 
   return {
     group,
     position: group.position,
-    setMoveTarget: (point) => {
-      moveTarget = point ? point.clone() : null;
+    setPath: (points) => {
+      path = points.map((point) => ({ x: point.x, z: point.z }));
     },
+    clearPath,
+    isPathing: () => path.length > 0,
     update: (dt, input, camera, obstacles) => {
       wish.set(0, 0, 0);
       const usingKeys = input.x !== 0 || input.z !== 0;
       if (usingKeys) {
-        moveTarget = null;
+        clearPath();
         camera.getWorldDirection(camForward);
         camForward.y = 0;
         camForward.normalize();
         camRight.crossVectors(camForward, up).normalize();
         wish.addScaledVector(camRight, input.x);
         wish.addScaledVector(camForward, input.z);
-      } else if (moveTarget) {
-        wish.set(moveTarget.x - group.position.x, 0, moveTarget.z - group.position.z);
-        if (wish.length() < 0.18) {
-          moveTarget = null;
-          wish.set(0, 0, 0);
+      } else if (path.length > 0) {
+        const waypoint = path[0];
+        wish.set(waypoint.x - group.position.x, 0, waypoint.z - group.position.z);
+        if (wish.length() < 0.22) {
+          path.shift();
+          if (path.length > 0) {
+            const next = path[0];
+            wish.set(next.x - group.position.x, 0, next.z - group.position.z);
+          } else {
+            wish.set(0, 0, 0);
+          }
         }
       }
 
-      if (wish.lengthSq() > 0) {
+      const moving = wish.lengthSq() > 0.0001;
+      if (moving) {
         wish.normalize();
-        facing.copy(wish);
-        group.rotation.y = Math.atan2(facing.x, facing.z);
+        const targetYaw = Math.atan2(wish.x, wish.z);
+        group.rotation.y = lerpAngle(group.rotation.y, targetYaw, 1 - Math.exp(-12 * dt));
         const step = PLAYER_SPEED * dt;
         const next = resolveMove(
           group.position.x,
@@ -97,15 +196,24 @@ export function createPlayer(): PlayerActor {
         );
         group.position.x = next.x;
         group.position.z = next.z;
-        const bob = Math.sin(performance.now() * 0.012) * 0.04;
-        body.position.y = 0.84 + bob;
-        head.position.y = 1.62 + bob;
-        hair.position.y = 1.68 + bob;
+        walkCycle += dt * 10;
+        swing = Math.sin(walkCycle) * 0.7;
+        visual.rotation.x = 0.08;
       } else {
-        body.position.y = 0.84;
-        head.position.y = 1.62;
-        hair.position.y = 1.68;
+        swing *= Math.max(0, 1 - dt * 8);
+        visual.rotation.x *= Math.max(0, 1 - dt * 8);
+        walkCycle += dt * 2.2;
       }
+
+      leftLeg.rotation.x = swing;
+      rightLeg.rotation.x = -swing;
+      leftArm.rotation.x = -swing;
+      rightArm.rotation.x = swing;
+      const breath = moving ? 0 : Math.sin(walkCycle) * 0.025;
+      visual.position.y = breath;
+      ring.scale.setScalar(1 + Math.sin(performance.now() * 0.004) * 0.06);
+      const ringMat = ring.material as THREE.MeshBasicMaterial;
+      ringMat.opacity = 0.62 + Math.sin(performance.now() * 0.004) * 0.18;
     },
   };
 }

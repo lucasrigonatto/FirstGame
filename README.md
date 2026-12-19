@@ -13,7 +13,7 @@ GitHub is the shared workspace for the user, Cursor, and Appa.
 - Field gathering and combat
 - Class growth, cards, item glow, and skill-by-use progression
 
-Current playable slice: walk around Havenbrook and the southern field. Combat and economy are not in yet.
+Current playable slice: click-to-move with A* pathfinding around Havenbrook and the southern field. Combat and economy are not in yet.
 
 ## Play
 
@@ -22,7 +22,7 @@ npm install
 npm run dev
 ```
 
-WASD or click the ground to move. Mouse wheel zooms.
+WASD or click the ground to move. Mouse wheel zooms. `K` opens the skills panel.
 
 ## Shared AI files
 

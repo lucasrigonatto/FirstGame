@@ -52,7 +52,11 @@ Current files:
 - `src/town.ts` — starter town
 - `src/field.ts` — field, river, pond, trees, rocks
 - `src/textures.ts` — procedural canvas textures
+- `src/pathfinding.ts` — walk grid and A* click paths
+- `src/game-state.ts` — level, XP, gold, HP/MP, skill levels
+- `src/ui.ts` — HUD shell, skills panel, minimap
 - `src/style.css` — HUD and name tags
+- `docs/SKILLS.md` — skill, class, enhancement, and card design
 
 When combat, inventory, quests, or skills land, add new modules instead of stuffing them into `scene.ts`.
 

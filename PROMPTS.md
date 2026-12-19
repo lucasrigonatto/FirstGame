@@ -91,3 +91,113 @@ push to origin main.
 5. Report: repo URL, commit hash, and confirm STATUS.md is live.
 Then stop and wait for my next instruction.
 ```
+
+---
+
+## Phase 2 — Pathfinding, character, skills HUD
+
+Note: built A* click pathfinding, better hero/NPC placeholders, the skills design doc, and the read-only HUD shell.
+
+```
+Read STATUS.md and HANDOFF.md first. Git rules: pull --rebase before
+starting; build, commit and push after this phase; update STATUS.md;
+never force-push; one phase at a time, then stop and report.
+
+This phase gives the game its face. Three parts, in this order.
+Do not start combat/enemies yet — that is the next phase, and it
+depends on the pathfinding you build here.
+
+Part 1 — OSRS-style smart click pathfinding (the core fix)
+
+Current steering (try direct, deflect by angles) is not acceptable.
+Replace it with real grid pathfinding:
+
+- Build a walkability grid over WORLD_BOUNDS, cell size 0.5 units,
+from the existing obstacles (aabb + circle, inflated by player
+radius 0.42). Static obstacles only for now; rebuild function must
+exist so dynamic entities can be added later.
+- A* search with octile heuristic, 8-direction movement, no corner
+cutting through blocked diagonals.
+- Path smoothing: string-pulling / line-of-sight shortcut so the
+player walks in clean straight segments, not staircase steps.
+- Click behavior like OSRS: click anywhere walkable and the player
+takes the SHORTEST path there — around the fountain, out the
+south gate, across the river ford, around trees and rocks.
+- Click on a blocked cell (inside a building, in the river, on a
+tree): path to the nearest walkable cell to the click instead of
+failing or stopping at the wall.
+- Click marker: keep the yellow ring at the final destination;
+add a brief fading dot trail or line showing the planned path
+for 0.6s so I can see the route chosen.
+- WASD still overrides and cancels the path instantly.
+- Performance: pathfinding a click across the whole map must feel
+instant (<16ms). Precompute the grid once at boot.
+- New file src/pathfinding.ts. player.ts consumes waypoints;
+collision.ts stays as the safety net, not the navigator.
+
+Acceptance tests (verify in browser, report each):
+a) Spawn -> click south of the river, east side: player routes
+through gate + ford, no wall-hugging, no stuck moments.
+b) Click behind the inn from the plaza: shortest way around.
+c) Click inside the river / inside a building: walks to nearest
+reachable point and stops cleanly.
+d) Click far corner of the field, then WASD mid-path: cancels.
+e) Rapid clicking 10 different points: always repaths smoothly.
+
+Part 2 — Character placeholder, better but still placeholder
+
+No Tripo3D yet (models come later), but make the capsule read as
+an RPG hero from the isometric camera:
+
+- Proportions: head, torso with tunic color, belt, arms that swing
+opposite to legs while walking, simple legs/boots, hair cap.
+All procedural boxes/capsules, grouped in src/player.ts.
+- Direction: smooth turning toward movement (lerp angle, not snap),
+slight lean forward while running, idle breathing bob, stop
+animation settles instead of freezing mid-swing.
+- Ground shadow blob stays; add a soft selection ring under the
+player (classic MMO) that pulses gently.
+- Name tag: "Você" -> keep, but style it like the NPC tags with a
+small level badge placeholder "Lv 1" beside it.
+- Same treatment, lighter, for NPCs: arms + belt + distinct hat/
+hood per role (elder hood, blacksmith apron color, guard helmet
+color, innkeeper dress color). They stay still; just look alive.
+Idle sway + occasional look-around rotation.
+
+Part 3 — Skills design doc + HUD shell (no gameplay yet)
+
+We design now, implement after combat. Create docs/SKILLS.md with
+this design (expand it, keep it original, no copied names):
+
+- Combat skills (hotbar 1-4): Power Slash (glowing arc, MU feel),
+Fire Bolt (projectile), Heal, Aegis Wings (buff: wings + aura).
+Each: mana cost, cooldown, unlock level, class affinity.
+- Classes: Novice -> at level 5 choose Bladewarden (melee),
+Runecaster (magic), or Pathfinder (ranged). Class changes
+skill 1 and stat growth. Evolution at level 20 planned, not built.
+- Life skills (OSRS-style, level by use): Mining, Fishing,
+Cooking, Smithing. Each: XP curve, what it unlocks, where it
+happens on the current map (ore rocks, pond, campfire, forge).
+- Enhancement: weapons +0..+15, glow tiers white/blue/gold/red,
+failure risk after +7 (design only).
+- Cards: 1% monster drop, socket into weapon/armor (design only).
+Then build ONLY the HUD shell in src/ui.ts + style.css:
+- HP/MP orbs bottom-left/right (full, static values from a new
+src/game-state.ts with level 1, XP 0, gold 0, class novice).
+- XP bar bottom-center, hotbar 1-4 with icons (CSS/emoji-free,
+simple shapes/letters), greyed with "Lv 5" lock on slots 2-4.
+- Skills panel toggled with K: grid of the 5 life/combat skills
+with level 1 and XP bar each, OSRS-style. Read-only for now.
+- Minimap top-right: canvas 2D, town walls, river, pond, player
+dot, NPC dots. Static shapes from world constants is fine.
+
+Finish
+
+- Prompt 1 checklist still passes. Build passes.
+- Screenshot docs/screenshots/phase-2.png (player mid-path with
+route line visible, HUD + minimap on screen).
+- Update STATUS.md (phase, pathfinding notes, questions for Appa).
+- Commit "feat: A* click pathfinding, hero placeholder, skills HUD shell"
+and push. Report hash + acceptance test results. Stop.
+```
+
