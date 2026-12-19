@@ -19,3 +19,7 @@ export type WorldBuild = {
   obstacles: Obstacle[];
   update: (time: number, dt: number) => void;
 };
+
+export type TownBuild = WorldBuild & {
+  npcs: import("./npc.ts").NpcActor[];
+};

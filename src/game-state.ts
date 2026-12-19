@@ -37,11 +37,11 @@ export function createGameState(): GameState {
     mp: 20,
     maxMp: 20,
     skills: [
-      { id: "combat", name: "Combate", level: 1, xp: 0, xpToNext: xpForLevel(1) },
-      { id: "mining", name: "Mineração", level: 1, xp: 0, xpToNext: xpForLevel(1) },
-      { id: "fishing", name: "Pesca", level: 1, xp: 0, xpToNext: xpForLevel(1) },
-      { id: "cooking", name: "Culinária", level: 1, xp: 0, xpToNext: xpForLevel(1) },
-      { id: "smithing", name: "Forja", level: 1, xp: 0, xpToNext: xpForLevel(1) },
+      { id: "combat", name: "Combat", level: 1, xp: 0, xpToNext: xpForLevel(1) },
+      { id: "mining", name: "Mining", level: 1, xp: 0, xpToNext: xpForLevel(1) },
+      { id: "fishing", name: "Fishing", level: 1, xp: 0, xpToNext: xpForLevel(1) },
+      { id: "cooking", name: "Cooking", level: 1, xp: 0, xpToNext: xpForLevel(1) },
+      { id: "smithing", name: "Smithing", level: 1, xp: 0, xpToNext: xpForLevel(1) },
     ],
   };
 }

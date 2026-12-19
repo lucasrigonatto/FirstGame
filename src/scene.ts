@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
 import { createGameState } from "./game-state.ts";
+import { HOTBAR_SKILLS } from "./hotbar.ts";
+import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
 import { createPlayer } from "./player.ts";
 import { buildTown } from "./town.ts";
@@ -11,14 +13,19 @@ import type { Obstacle } from "./world.ts";
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
 const CAMERA_DISTANCE = 42;
+const TALK_RANGE = 2.4;
 
 type DebugApi = {
   x: number;
   z: number;
   pathing: boolean;
   lastPathMs: number;
+  target: string | null;
+  armedSlot: number | null;
   clickWorld: (x: number, z: number) => void;
+  clickNpc: (name: string) => void;
   holdKey: (code: string, down: boolean) => void;
+  pressSkill: (slot: number) => void;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -73,6 +80,21 @@ export function startGame(root: HTMLElement): void {
   const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles];
   const grid = new WalkGrid();
   grid.rebuild(obstacles);
+
+  const registry = new InteractRegistry();
+  for (const npc of town.npcs) {
+    registry.add({
+      id: npc.id,
+      kind: "npc",
+      name: npc.def.name,
+      object: npc.group,
+      radius: 0.7,
+      getPosition: () => ({ x: npc.group.position.x, z: npc.group.position.z }),
+    });
+  }
+
+  const hoverRing = makeHoverRing(0xf0c14a);
+  scene.add(hoverRing);
 
   const marker = new THREE.Mesh(
     new THREE.RingGeometry(0.28, 0.42, 24),
@@ -146,10 +168,33 @@ export function startGame(root: HTMLElement): void {
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const hit = new THREE.Vector3();
   let lastPathMs = 0;
+  let currentTarget: Interactable | null = null;
+  let armedSlot: number | null = null;
+  let pendingNpc: Interactable | null = null;
+  let pendingSkill: number | null = null;
 
   const syncKeys = (): void => {
     keys.x = Number(pressed.has("KeyD")) - Number(pressed.has("KeyA"));
     keys.z = Number(pressed.has("KeyW")) - Number(pressed.has("KeyS"));
+  };
+
+  const setCursor = (kind: Interactable["kind"] | "armed" | null): void => {
+    renderer.domElement.classList.remove("cursor-hostile", "cursor-npc", "cursor-node", "cursor-armed");
+    if (kind === "hostile") renderer.domElement.classList.add("cursor-hostile");
+    if (kind === "npc") renderer.domElement.classList.add("cursor-npc");
+    if (kind === "node") renderer.domElement.classList.add("cursor-node");
+    if (kind === "armed") renderer.domElement.classList.add("cursor-armed");
+  };
+
+  const clearTarget = (): void => {
+    currentTarget = null;
+    pendingSkill = null;
+    ui.setTarget(null);
+  };
+
+  const disarm = (): void => {
+    armedSlot = null;
+    ui.setArmedSlot(null);
   };
 
   const issueMove = (x: number, z: number): void => {
@@ -162,10 +207,101 @@ export function startGame(root: HTMLElement): void {
     showTrail(result.points);
   };
 
+  const pathToInteractable = (item: Interactable, range: number): void => {
+    const pos = item.getPosition();
+    const dx = player.position.x - pos.x;
+    const dz = player.position.z - pos.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const standX = pos.x + (dx / dist) * Math.max(0.8, range * 0.7);
+    const standZ = pos.z + (dz / dist) * Math.max(0.8, range * 0.7);
+    issueMove(standX, standZ);
+  };
+
+  const inRange = (item: Interactable, range: number): boolean => {
+    const pos = item.getPosition();
+    return Math.hypot(player.position.x - pos.x, player.position.z - pos.z) <= range;
+  };
+
+  const selectTarget = (item: Interactable): void => {
+    currentTarget = item;
+    ui.setTarget({
+      name: item.name,
+      hp: item.hp,
+      maxHp: item.maxHp,
+    });
+  };
+
+  const tryCast = (slot: number, target: Interactable | null): void => {
+    const skill = HOTBAR_SKILLS.find((entry) => entry.slot === slot);
+    if (!skill) {
+      return;
+    }
+    if (!target || target.kind !== "hostile") {
+      armedSlot = slot;
+      ui.setArmedSlot(slot);
+      return;
+    }
+    selectTarget(target);
+    disarm();
+    if (!inRange(target, skill.range)) {
+      pendingSkill = slot;
+      pathToInteractable(target, skill.range);
+      return;
+    }
+    pendingSkill = null;
+  };
+
+  const handleSkill = (slot: number): void => {
+    if (currentTarget?.kind === "hostile") {
+      tryCast(slot, currentTarget);
+      return;
+    }
+    armedSlot = slot;
+    ui.setArmedSlot(slot);
+  };
+
+  ui.onSkillClick(handleSkill);
+
+  const handleInteract = (item: Interactable): void => {
+    if (armedSlot !== null) {
+      if (item.kind === "hostile") {
+        tryCast(armedSlot, item);
+      } else {
+        disarm();
+      }
+      return;
+    }
+    if (item.kind === "npc") {
+      clearTarget();
+      pendingNpc = item;
+      selectTarget(item);
+      if (inRange(item, TALK_RANGE)) {
+        pendingNpc = null;
+      } else {
+        pathToInteractable(item, TALK_RANGE);
+      }
+      return;
+    }
+    if (item.kind === "hostile") {
+      pendingNpc = null;
+      selectTarget(item);
+      pathToInteractable(item, 2.4);
+    }
+  };
+
   window.addEventListener("keydown", (event) => {
     if (event.code === "KeyK" && !event.repeat) {
       ui.toggleSkills();
     }
+    if (event.code === "Escape") {
+      disarm();
+      clearTarget();
+      pendingNpc = null;
+    }
+    if (event.code === "Digit1") handleSkill(1);
+    if (event.code === "Digit2") handleSkill(2);
+    if (event.code === "Digit3") handleSkill(3);
+    if (event.code === "Digit4") handleSkill(4);
     pressed.add(event.code);
     syncKeys();
   });
@@ -174,15 +310,44 @@ export function startGame(root: HTMLElement): void {
     syncKeys();
   });
 
-  renderer.domElement.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) {
-      return;
-    }
+  const setPointerFromEvent = (event: PointerEvent): void => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(pointer, camera);
+  };
+
+  renderer.domElement.addEventListener("pointermove", (event) => {
+    setPointerFromEvent(event);
+    const picked = registry.pick(raycaster, [town.group, field.group]);
+    if (!picked) {
+      hoverRing.visible = false;
+      setCursor(armedSlot !== null ? "armed" : null);
+      return;
+    }
+    const pos = picked.getPosition();
+    hoverRing.visible = true;
+    hoverRing.position.x = pos.x;
+    hoverRing.position.z = pos.z;
+    const material = hoverRing.material as THREE.MeshBasicMaterial;
+    material.color.set(picked.kind === "hostile" ? 0xd64545 : picked.kind === "npc" ? 0xf0c14a : 0x5dbe6a);
+    setCursor(armedSlot !== null && picked.kind === "hostile" ? "armed" : picked.kind);
+  });
+
+  renderer.domElement.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) {
+      return;
+    }
+    setPointerFromEvent(event);
+    const picked = registry.pick(raycaster, [town.group, field.group]);
+    if (picked) {
+      handleInteract(picked);
+      return;
+    }
     if (raycaster.ray.intersectPlane(ground, hit)) {
+      disarm();
+      clearTarget();
+      pendingNpc = null;
       issueMove(hit.x, hit.z);
     }
   });
@@ -222,7 +387,15 @@ export function startGame(root: HTMLElement): void {
     z: player.position.z,
     pathing: false,
     lastPathMs: 0,
+    target: null,
+    armedSlot: null,
     clickWorld: (x, z) => issueMove(x, z),
+    clickNpc: (name) => {
+      const npc = registry.all().find((item) => item.name === name);
+      if (npc) {
+        handleInteract(npc);
+      }
+    },
     holdKey: (code, down) => {
       if (down) {
         pressed.add(code);
@@ -231,6 +404,7 @@ export function startGame(root: HTMLElement): void {
       }
       syncKeys();
     },
+    pressSkill: (slot) => handleSkill(slot),
   };
   (window as Window & { __lv?: DebugApi }).__lv = debug;
 
@@ -245,10 +419,26 @@ export function startGame(root: HTMLElement): void {
     field.update(time, dt);
     ui.update(player.position.x, player.position.z);
 
+    if (pendingNpc && inRange(pendingNpc, TALK_RANGE) && !player.isPathing()) {
+      pendingNpc = null;
+    }
+    if (pendingSkill !== null && currentTarget && inRange(currentTarget, HOTBAR_SKILLS[pendingSkill - 1]?.range ?? 2.4)) {
+      pendingSkill = null;
+    }
+    if (currentTarget) {
+      ui.setTarget({
+        name: currentTarget.name,
+        hp: currentTarget.hp,
+        maxHp: currentTarget.maxHp,
+      });
+    }
+
     debug.x = player.position.x;
     debug.z = player.position.z;
     debug.pathing = player.isPathing();
     debug.lastPathMs = lastPathMs;
+    debug.target = currentTarget?.name ?? null;
+    debug.armedSlot = armedSlot;
 
     follow.set(player.position.x, 1.1, player.position.z);
     look.lerp(follow, 1 - Math.exp(-6 * dt));
@@ -294,6 +484,10 @@ export function startGame(root: HTMLElement): void {
     if (keys.x !== 0 || keys.z !== 0) {
       marker.visible = false;
       trail.visible = false;
+      pendingNpc = null;
+      pendingSkill = null;
+      clearTarget();
+      disarm();
     }
 
     renderer.render(scene, camera);

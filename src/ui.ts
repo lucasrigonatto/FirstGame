@@ -1,5 +1,6 @@
 import { TOWN_NPCS } from "./npc.ts";
 import type { GameState } from "./game-state.ts";
+import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
   GATE_HALF_WIDTH,
   GATE_Z,
@@ -7,9 +8,18 @@ import {
   WORLD_BOUNDS,
 } from "./world.ts";
 
+export type TargetView = {
+  name: string;
+  hp?: number;
+  maxHp?: number;
+} | null;
+
 export type UiHandle = {
   update: (playerX: number, playerZ: number) => void;
   toggleSkills: () => void;
+  setTarget: (target: TargetView) => void;
+  setArmedSlot: (slot: number | null) => void;
+  onSkillClick: (handler: (slot: number) => void) => void;
 };
 
 export function createUi(root: HTMLElement, state: GameState): UiHandle {
@@ -18,23 +28,31 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
   hud.innerHTML = `
     <div class="hud-banner">
       <h1>Lumenvale</h1>
-      <p>Vila de Havenbrook · campo além do portão</p>
+      <p>Havenbrook · the field beyond the south gate</p>
     </div>
     <div class="hud-help">
-      WASD ou clique no chão para andar<br />
-      Roda do mouse para zoom · K abre as skills
+      WASD or click the ground to walk<br />
+      Mouse wheel to zoom · K opens skills
+    </div>
+    <div class="target-frame hidden">
+      <strong class="target-name"></strong>
+      <div class="target-hp hidden"><div class="target-hp-fill"></div><span></span></div>
     </div>
     <div class="orb orb-hp"><span>HP</span><strong>${state.hp}/${state.maxHp}</strong></div>
     <div class="orb orb-mp"><span>MP</span><strong>${state.mp}/${state.maxMp}</strong></div>
     <div class="xp-wrap">
-      <div class="xp-label">Nv ${state.level} · ${state.gold} ouro</div>
+      <div class="xp-label">Lv ${state.level} · ${state.gold} gold</div>
       <div class="xp-bar"><div class="xp-fill" style="width:${(state.xp / state.xpToNext) * 100}%"></div></div>
     </div>
     <div class="hotbar">
-      <div class="hotbar-slot"><b>1</b><i class="icon-slash"></i><em>Talho</em></div>
-      <div class="hotbar-slot locked"><b>2</b><i class="icon-bolt"></i><em>Lv 5</em></div>
-      <div class="hotbar-slot locked"><b>3</b><i class="icon-heal"></i><em>Lv 5</em></div>
-      <div class="hotbar-slot locked"><b>4</b><i class="icon-wing"></i><em>Lv 5</em></div>
+      ${HOTBAR_SKILLS.map(
+        (skill) => `
+        <button class="hotbar-slot" data-slot="${skill.slot}" type="button">
+          <b>${skill.slot}</b>
+          <i class="icon-slash"></i>
+          <em>${skill.name}</em>
+        </button>`,
+      ).join("")}
     </div>
     <div class="skills-panel hidden">
       <h2>Skills</h2>
@@ -51,7 +69,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
       card.className = "skill-card";
       card.innerHTML = `
         <strong>${skill.name}</strong>
-        <span>Nv ${skill.level}</span>
+        <span>Lv ${skill.level}</span>
         <div class="skill-bar"><div style="width:${(skill.xp / skill.xpToNext) * 100}%"></div></div>
       `;
       grid.appendChild(card);
@@ -59,8 +77,22 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
   }
 
   const panel = hud.querySelector(".skills-panel");
+  const targetFrame = hud.querySelector(".target-frame");
+  const targetName = hud.querySelector(".target-name");
+  const targetHp = hud.querySelector(".target-hp");
+  const targetHpFill = hud.querySelector(".target-hp-fill");
+  const targetHpText = hud.querySelector(".target-hp span");
   const minimap = hud.querySelector(".minimap");
   const ctx = minimap instanceof HTMLCanvasElement ? minimap.getContext("2d") : null;
+  let skillHandler: ((slot: number) => void) | null = null;
+
+  hud.querySelectorAll(".hotbar-slot").forEach((slot) => {
+    slot.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const value = Number((slot as HTMLElement).dataset.slot);
+      skillHandler?.(value);
+    });
+  });
 
   const drawMinimap = (playerX: number, playerZ: number): void => {
     if (!ctx || !(minimap instanceof HTMLCanvasElement)) {
@@ -106,6 +138,33 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     },
     toggleSkills: () => {
       panel?.classList.toggle("hidden");
+    },
+    setTarget: (target) => {
+      if (!targetFrame || !targetName || !targetHp || !targetHpFill || !targetHpText) {
+        return;
+      }
+      if (!target) {
+        targetFrame.classList.add("hidden");
+        return;
+      }
+      targetFrame.classList.remove("hidden");
+      targetName.textContent = target.name;
+      if (target.hp !== undefined && target.maxHp !== undefined) {
+        targetHp.classList.remove("hidden");
+        const ratio = Math.max(0, target.hp / target.maxHp);
+        (targetHpFill as HTMLElement).style.width = `${ratio * 100}%`;
+        targetHpText.textContent = `${Math.ceil(target.hp)}/${target.maxHp}`;
+      } else {
+        targetHp.classList.add("hidden");
+      }
+    },
+    setArmedSlot: (slot) => {
+      hud.querySelectorAll(".hotbar-slot").forEach((entry) => {
+        entry.classList.toggle("armed", Number((entry as HTMLElement).dataset.slot) === slot);
+      });
+    },
+    onSkillClick: (handler) => {
+      skillHandler = handler;
     },
   };
 }

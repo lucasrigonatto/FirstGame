@@ -10,7 +10,7 @@ import {
   GATE_Z,
   TOWN_HALF,
   type Obstacle,
-  type WorldBuild,
+  type TownBuild,
 } from "./world.ts";
 
 function std(color: number, roughness = 0.7, metalness = 0.04): THREE.MeshStandardMaterial {
@@ -277,7 +277,7 @@ function makeLantern(x: number, z: number): THREE.Group {
   return group;
 }
 
-export function buildTown(): WorldBuild {
+export function buildTown(): TownBuild {
   const group = new THREE.Group();
   const obstacles: Obstacle[] = [];
   const updaters: Array<(time: number, dt: number) => void> = [];
@@ -329,14 +329,13 @@ export function buildTown(): WorldBuild {
     updaters.push((time) => npc.update(time));
     return npc;
   });
-  void npcs;
-
   const innSign = box(1.8, 0.5, 0.08, std(0xf0c14a), -13.2, 2.6, -5.05);
   group.add(innSign);
 
   return {
     group,
     obstacles,
+    npcs,
     update: (time, dt) => {
       for (const update of updaters) {
         update(time, dt);

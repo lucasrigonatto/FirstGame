@@ -15,8 +15,11 @@ export type NpcDef = {
 };
 
 export type NpcActor = {
+  id: string;
+  def: NpcDef;
   group: THREE.Group;
   update: (time: number) => void;
+  setQuestMarker: (visible: boolean) => void;
 };
 
 function npcMaterial(color: number): THREE.MeshStandardMaterial {
@@ -137,14 +140,23 @@ export function createNpc(def: NpcDef): NpcActor {
 
   visual.add(leftLeg, rightLeg, leftBoot, rightBoot, torso, belt, leftArm, rightArm, head);
   addHat(visual, def.role, def.tunic);
-  group.add(createNameTag(def.name, { quest: def.quest }));
+  const tag = createNameTag(def.name, { quest: def.quest });
+  group.add(tag);
 
   const baseYaw = def.yaw;
   let lookTimer = 1.5 + Math.abs(def.x) * 0.2;
   let lookTarget = baseYaw;
 
   return {
+    id: def.name.toLowerCase().replace(/\s+/g, "-"),
+    def,
     group,
+    setQuestMarker: (visible: boolean) => {
+      const marker = tag.element.querySelector(".quest-marker");
+      if (marker instanceof HTMLElement) {
+        marker.style.display = visible ? "" : "none";
+      }
+    },
     update: (time: number) => {
       visual.position.y = Math.sin(time * 2.1 + def.x) * 0.025;
       visual.rotation.z = Math.sin(time * 1.3 + def.z) * 0.03;
@@ -163,10 +175,10 @@ export function npcObstacle(def: NpcDef): Obstacle {
 }
 
 export const TOWN_NPCS: NpcDef[] = [
-  { name: "Anciã Rowan", x: 0, z: 5.4, yaw: Math.PI, tunic: 0x6b4ea3, role: "elder", quest: true },
+  { name: "Elder Rowan", x: 0, z: 5.4, yaw: Math.PI, tunic: 0x6b4ea3, role: "elder", quest: true },
   { name: "Mira", x: -11.2, z: -6.4, yaw: 0.6, tunic: 0xd46a8a, role: "innkeeper" },
   { name: "Torren", x: 10.6, z: -4.8, yaw: -0.7, tunic: 0x8a4b2a, role: "smith", quest: true },
   { name: "Lila", x: -4.6, z: -11.4, yaw: 0.2, tunic: 0x2f8f8a, role: "merchant" },
   { name: "Pim", x: 4.8, z: -11.6, yaw: -0.15, tunic: 0xd0892a, role: "merchant" },
-  { name: "Guarda Bren", x: 2.8, z: 19.4, yaw: Math.PI, tunic: 0x3d5f8a, role: "guard" },
+  { name: "Guard Bren", x: 2.8, z: 19.4, yaw: Math.PI, tunic: 0x3d5f8a, role: "guard" },
 ];

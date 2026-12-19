@@ -133,7 +133,7 @@ export function createPlayer(): PlayerActor {
     head,
     hair,
   );
-  group.add(createNameTag("Você", { player: true, level: 1 }));
+  group.add(createNameTag("You", { player: true, level: 1 }));
 
   let path: PathPoint[] = [];
   const camForward = new THREE.Vector3();
