@@ -619,9 +619,13 @@ canvas.cursor-armed {
   color: #fff4c4;
 }
 
+.float-num {
+  font-size: calc(22px * var(--dmg-size, 1));
+}
+
 .float-num.taken {
   color: #ff3b3b;
-  font-size: 26px;
+  font-size: calc(26px * var(--dmg-size, 1));
   text-shadow: 0 0 4px #3a0000, 0 1px 0 #3a0000;
   animation-duration: 1.8s;
 }
@@ -636,6 +640,42 @@ canvas.cursor-armed {
 
 .hit-vignette.visible {
   box-shadow: inset 0 0 90px rgba(160, 20, 20, 0.45);
+}
+
+.hit-vignette.low {
+  animation: heartbeat 0.9s ease-in-out infinite;
+  box-shadow: inset 0 0 140px rgba(150, 10, 16, 0.72);
+}
+
+@keyframes heartbeat {
+  50% { box-shadow: inset 0 0 180px rgba(170, 8, 18, 0.88); }
+}
+
+.settings-panel,
+.death-panel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 320px;
+  padding: 16px;
+  background: var(--paper);
+  border: 2px solid #e2c48a;
+  border-radius: 12px;
+  pointer-events: auto;
+  z-index: 12;
+}
+
+.settings-panel.hidden,
+.death-panel.hidden {
+  display: none;
+}
+
+.settings-panel label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0;
 }
 
 .rich-tip {

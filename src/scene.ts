@@ -77,6 +77,7 @@ type DebugApi = {
     giveOre: (count: number) => void;
     weaponPlus: () => number;
     openEnhance: () => void;
+    die: () => void;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -133,6 +134,33 @@ export function startGame(root: HTMLElement): void {
     }
   });
 
+  type GameSettings = {
+    zoomSensitivity: number;
+    routeLine: boolean;
+    damageSize: number;
+  };
+  const settingsKey = "lumenvale-settings";
+  const settings: GameSettings = {
+    zoomSensitivity: 1,
+    routeLine: true,
+    damageSize: 1,
+  };
+  try {
+    const raw = localStorage.getItem(settingsKey);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GameSettings>;
+      if (typeof parsed.zoomSensitivity === "number") settings.zoomSensitivity = parsed.zoomSensitivity;
+      if (typeof parsed.routeLine === "boolean") settings.routeLine = parsed.routeLine;
+      if (typeof parsed.damageSize === "number") settings.damageSize = parsed.damageSize;
+    }
+  } catch {
+    // Keep defaults if settings cannot be read.
+  }
+  const saveSettings = (): void => {
+    localStorage.setItem(settingsKey, JSON.stringify(settings));
+    document.documentElement.style.setProperty("--dmg-size", `${settings.damageSize}`);
+  };
+  saveSettings();
   let viewSize = 15;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 420);
   const look = new THREE.Vector3(0, 1.1, 11.5);
@@ -477,6 +505,50 @@ export function startGame(root: HTMLElement): void {
   const message = document.createElement("div");
   message.className = "game-message";
   root.appendChild(message);
+  const settingsPanel = document.createElement("div");
+  settingsPanel.className = "settings-panel hidden";
+  settingsPanel.innerHTML = `
+    <h2>Settings</h2>
+    <label>Music <input type="checkbox" disabled></label>
+    <label>Sound <input type="checkbox" disabled></label>
+    <label>Zoom sensitivity <input data-setting="zoom" type="range" min="0.5" max="2" step="0.1" value="${settings.zoomSensitivity}"></label>
+    <label>Route line <input data-setting="route" type="checkbox" ${settings.routeLine ? "checked" : ""}></label>
+    <label>Damage numbers <input data-setting="damage" type="range" min="0.7" max="1.6" step="0.1" value="${settings.damageSize}"></label>
+    <button type="button" data-reset-save>Reset save</button>
+  `;
+  root.appendChild(settingsPanel);
+  settingsPanel.addEventListener("input", (event) => {
+    const target = event.target as HTMLInputElement;
+    if (target.dataset.setting === "zoom") settings.zoomSensitivity = Number(target.value);
+    if (target.dataset.setting === "route") settings.routeLine = target.checked;
+    if (target.dataset.setting === "damage") settings.damageSize = Number(target.value);
+    saveSettings();
+    if (!settings.routeLine) trail.visible = false;
+  });
+  settingsPanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("[data-reset-save]");
+    if (!button) return;
+    if (window.confirm("Reset your save? This cannot be undone.")) {
+      localStorage.removeItem("lumenvale-save-v1");
+      window.location.reload();
+    }
+  });
+  const deathPanel = document.createElement("div");
+  deathPanel.className = "death-panel hidden";
+  deathPanel.innerHTML = `<h2>You died</h2><p>You died.</p><button type="button" data-respawn>Respawn</button>`;
+  root.appendChild(deathPanel);
+  deathPanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("[data-respawn]");
+    if (!button) return;
+    dead = false;
+    deathPanel.classList.add("hidden");
+    player.position.set(0, 0, 4);
+    player.clearPath();
+    state.hp = state.maxHp;
+    state.mp = state.maxMp;
+    state.x = 0;
+    state.z = 4;
+  });
   const showMessage = (text: string): void => {
     message.textContent = text;
     message.classList.add("visible");
@@ -990,11 +1062,11 @@ export function startGame(root: HTMLElement): void {
   scene.add(hoverRing);
 
   const marker = new THREE.Mesh(
-    new THREE.RingGeometry(0.28, 0.42, 24),
+    new THREE.RingGeometry(0.34, 0.52, 28),
     new THREE.MeshBasicMaterial({
       color: 0xfff1a8,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.95,
       side: THREE.DoubleSide,
     }),
   );
@@ -1050,7 +1122,7 @@ export function startGame(root: HTMLElement): void {
         trail.add(segment);
       }
     }
-    trail.visible = true;
+    trail.visible = settings.routeLine;
     trailAge = 0;
   };
 
@@ -1067,6 +1139,8 @@ export function startGame(root: HTMLElement): void {
   let pendingSkill: number | null = null;
   let pendingNode: GatherNode | null = null;
   let pendingLoot: string | null = null;
+  let dead = false;
+  let deathKiller = "";
   let activeNode: GatherNode | null = null;
   let gatherReady = 0;
   let fishWait = 0;
@@ -1407,6 +1481,7 @@ export function startGame(root: HTMLElement): void {
       closeShop();
       closeEnhance();
       dialog.close();
+      settingsPanel.classList.toggle("hidden");
       if (craftQueue.length > 0) {
         stopCraft(true);
         showMessage("Craft cancelled");
@@ -1506,7 +1581,8 @@ export function startGame(root: HTMLElement): void {
     "wheel",
     (event) => {
       event.preventDefault();
-      viewSize *= event.deltaY > 0 ? 1.08 : 0.92;
+      const zoomStep = 1 + 0.08 * settings.zoomSensitivity;
+      viewSize *= event.deltaY > 0 ? zoomStep : 1 / zoomStep;
       viewSize = THREE.MathUtils.clamp(viewSize, 9, 30);
       updateFrustum();
     },
@@ -1613,6 +1689,14 @@ export function startGame(root: HTMLElement): void {
     },
     weaponPlus: () => equipment.weapon?.plus ?? 0,
     openEnhance: () => openEnhance(),
+    die: () => {
+      state.hp = 0;
+      dead = true;
+      deathKiller = "Grey Wolf";
+      deathPanel.classList.remove("hidden");
+      const line = deathPanel.querySelector("p");
+      if (line) line.textContent = `You died to ${deathKiller}`;
+    },
     wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
@@ -1669,6 +1753,7 @@ export function startGame(root: HTMLElement): void {
 
   const clock = new THREE.Clock();
   const follow = new THREE.Vector3();
+  const tagWorld = new THREE.Vector3();
   const debugOn = params.get("debug") === "1";
   const debugOverlay = document.createElement("div");
   debugOverlay.className = "debug-overlay";
@@ -1686,7 +1771,9 @@ export function startGame(root: HTMLElement): void {
     const rawDt = Math.min(clock.getDelta(), 0.05);
     const time = clock.elapsedTime;
     const dt = time < hitPauseUntil ? 0 : rawDt;
-    player.update(dt, keys, camera, obstacles);
+    if (!dead) {
+      player.update(dt, keys, camera, obstacles);
+    }
     if (Math.hypot(player.position.x, player.position.z) < 70) {
       town.update(time, dt);
     }
@@ -1751,12 +1838,13 @@ export function startGame(root: HTMLElement): void {
         window.setTimeout(() => vignette.classList.remove("visible"), 180);
         floatText(String(bump), "taken", player.position.x, player.position.z);
         if (state.hp <= 0) {
-          player.position.set(0, 0, 4);
+          dead = true;
+          deathKiller = enemy.name;
           player.clearPath();
-          state.hp = state.maxHp;
-          state.mp = state.maxMp;
           autoAttack = false;
           activeNode = null;
+          deathPanel.classList.remove("hidden");
+          deathPanel.querySelector("p")!.textContent = `You died to ${enemy.name}`;
           if (craftQueue.length > 0) {
             stopCraft(true);
           }
@@ -2095,8 +2183,18 @@ export function startGame(root: HTMLElement): void {
     camera.lookAt(look);
     camera.updateMatrixWorld();
 
+    vignette.classList.toggle("low", !dead && state.hp / state.maxHp <= 0.35);
+    scene.traverse((child) => {
+      if (child instanceof THREE.Object3D && child.userData?.nametag) {
+        const dx = child.parent ? child.parent.getWorldPosition(tagWorld).x - player.position.x : 0;
+        const dz = child.parent ? child.parent.getWorldPosition(tagWorld).z - player.position.z : 0;
+        child.visible = Math.hypot(dx, dz) <= 16 || child.parent === player.group;
+      }
+    });
+
     if (marker.visible) {
       marker.rotation.z = time * 1.5;
+      marker.scale.setScalar(1 + Math.sin(time * 6) * 0.08);
       if (!player.isPathing()) {
         const dx = player.position.x - marker.position.x;
         const dz = player.position.z - marker.position.z;

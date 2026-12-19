@@ -23,8 +23,10 @@ export const DIALOGS: Record<string, DialogScript> = {
       "When you are ready, take the south gate. The field is waiting.",
     ],
     repeat: [
-      "The south gate is still open.",
-      "Walk, fight, gather, and come back if the road feels long.",
+      "Controls: click the ground or use WASD to walk. The mouse wheel zooms.",
+      "I opens inventory. C opens equipment. K opens skills. Hotbar 5 to 8 uses items.",
+      "Talk to Pim or Lila for shops. The bank chest is by the market.",
+      "The south gate is still open. Walk, fight, gather, and come back if the road feels long.",
     ],
   },
   mira: {

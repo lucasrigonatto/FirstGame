@@ -60,7 +60,7 @@ export class InteractRegistry {
 
 export function makeHoverRing(color: number): THREE.Mesh {
   const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.62, 0.78, 28),
+    new THREE.RingGeometry(0.58, 0.82, 32),
     new THREE.MeshBasicMaterial({
       color,
       transparent: true,

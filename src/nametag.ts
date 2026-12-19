@@ -33,5 +33,6 @@ export function createNameTag(
 
   const tag = new CSS2DObject(root);
   tag.position.set(0, 2.55, 0);
+  tag.userData.nametag = true;
   return tag;
 }
