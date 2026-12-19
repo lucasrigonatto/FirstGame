@@ -88,13 +88,13 @@ export function buildField(): WorldBuild {
   const pondMat = createWaterMaterial(0.04, 0.08);
 
   const grassMap = makeGrassTexture();
-  grassMap.repeat.set(28, 28);
+  grassMap.repeat.set(72, 72);
   const grass = new THREE.Mesh(
-    new THREE.PlaneGeometry(240, 240),
+    new THREE.PlaneGeometry(400, 380),
     new THREE.MeshStandardMaterial({ map: grassMap, roughness: 0.95 }),
   );
   grass.rotation.x = -Math.PI / 2;
-  grass.position.set(0, 0, 30);
+  grass.position.set(0, 0, 80);
   grass.receiveShadow = true;
   group.add(grass);
 

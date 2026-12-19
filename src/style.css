@@ -420,6 +420,41 @@ canvas.cursor-armed {
   border-radius: 12px 12px 0 0;
 }
 
+.zone-label {
+  position: absolute;
+  top: 190px;
+  right: 16px;
+  width: 168px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 800;
+  color: #2a2118;
+  background: var(--paper);
+  border: 2px solid #e2c48a;
+  border-radius: 8px;
+  padding: 3px 0;
+}
+
+.zone-banner {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  background: rgba(42, 28, 16, 0.82);
+  color: #fff6e4;
+  border: 1px solid #e2c48a;
+  border-radius: 10px;
+  font-weight: 800;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+
+.zone-banner.visible {
+  opacity: 1;
+}
+
 .minimap {
   position: absolute;
   top: 16px;

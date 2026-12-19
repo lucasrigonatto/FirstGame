@@ -4,11 +4,21 @@ export const GATE_HALF_WIDTH = 3.4;
 export const PLAYER_RADIUS = 0.42;
 export const PLAYER_SPEED = 7.4;
 export const WORLD_BOUNDS = {
-  minX: -68,
-  maxX: 68,
-  minZ: -30,
-  maxZ: 96,
+  minX: -190,
+  maxX: 190,
+  minZ: -100,
+  maxZ: 260,
 };
+
+export const MAP_AREA = (WORLD_BOUNDS.maxX - WORLD_BOUNDS.minX) * (WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ);
+export const PREVIOUS_MAP_AREA = 136 * 126;
+
+export function clampToWorld(x: number, z: number): { x: number; z: number } {
+  return {
+    x: Math.max(WORLD_BOUNDS.minX + 1, Math.min(WORLD_BOUNDS.maxX - 1, x)),
+    z: Math.max(WORLD_BOUNDS.minZ + 1, Math.min(WORLD_BOUNDS.maxZ - 1, z)),
+  };
+}
 
 export type Obstacle =
   | { kind: "aabb"; minX: number; maxX: number; minZ: number; maxZ: number }

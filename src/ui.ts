@@ -1,4 +1,5 @@
 import { TOWN_NPCS } from "./npc.ts";
+import { ZONE_NAMES, zoneAt } from "./zones.ts";
 import { SKILL_DEFS, xpProgress, type GameState } from "./game-state.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
@@ -76,6 +77,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
       <div class="skills-grid"></div>
     </div>
     <canvas class="minimap" width="168" height="168"></canvas>
+    <div class="zone-label">Havenbrook</div>
   `;
   root.appendChild(hud);
 
@@ -106,6 +108,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
   const mpText = hud.querySelector(".mp-bar span");
   const xpFill = hud.querySelector(".xp-thin .bar-fill");
   const minimap = hud.querySelector(".minimap");
+  const zoneLabel = hud.querySelector(".zone-label");
   const ctx = minimap instanceof HTMLCanvasElement ? minimap.getContext("2d") : null;
   let skillHandler: ((slot: number) => void) | null = null;
   let shownHp = state.hp;
@@ -136,13 +139,22 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.lineWidth = 2;
     ctx.strokeRect(toX(-TOWN_HALF), toY(-TOWN_HALF), toX(TOWN_HALF) - toX(-TOWN_HALF), toY(GATE_Z) - toY(-TOWN_HALF));
     ctx.fillStyle = "#3aa0d0";
-    ctx.fillRect(toX(-46), toY(45.1), toX(46) - toX(-46), toY(50.9) - toY(45.1));
+    ctx.fillRect(toX(-170), toY(45.1), toX(170) - toX(-170), Math.max(2, toY(50.9) - toY(45.1)));
     ctx.beginPath();
     ctx.fillStyle = "#3d9fd4";
-    ctx.arc(toX(16.5), toY(64), 7, 0, Math.PI * 2);
+    ctx.arc(toX(16.5), toY(64), 4, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#6f675f";
-    ctx.fillRect(toX(-43.4), toY(55), toX(-40.6) - toX(-43.4), toY(69) - toY(55));
+    ctx.fillRect(toX(-43.4), toY(55), Math.max(2, toX(-40.6) - toX(-43.4)), Math.max(3, toY(69) - toY(55)));
+    ctx.fillStyle = "#8a847c";
+    ctx.fillRect(toX(-160), toY(150), toX(160) - toX(-160), Math.max(4, toY(250) - toY(150)));
+    ctx.fillStyle = "#2a2118";
+    ctx.beginPath();
+    ctx.arc(toX(8), toY(198), 3, 0, Math.PI * 2);
+    ctx.fill();
+    if (zoneLabel) {
+      zoneLabel.textContent = ZONE_NAMES[zoneAt(playerX, playerZ)];
+    }
     for (const npc of TOWN_NPCS) {
       ctx.fillStyle = "#f0c14a";
       ctx.fillRect(toX(npc.x) - 1.5, toY(npc.z) - 1.5, 3, 3);

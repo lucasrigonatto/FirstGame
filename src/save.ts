@@ -1,4 +1,5 @@
 import { createGameState, levelFromXp, SKILL_DEFS, type GameState, type SkillId } from "./game-state.ts";
+import { clampToWorld } from "./world.ts";
 
 const KEY = "lumenvale-save-v1";
 
@@ -26,8 +27,9 @@ export function loadGame(): GameState {
     if ((data.version !== 1 && data.version !== 2) || typeof data.x !== "number" || typeof data.z !== "number") {
       return fresh;
     }
-    fresh.x = data.x;
-    fresh.z = data.z;
+    const clamped = clampToWorld(data.x, data.z);
+    fresh.x = clamped.x;
+    fresh.z = clamped.z;
     fresh.gold = typeof data.gold === "number" ? data.gold : 0;
     fresh.hp = typeof data.hp === "number" ? data.hp : fresh.maxHp;
     fresh.mp = typeof data.mp === "number" ? data.mp : fresh.maxMp;

@@ -5,7 +5,7 @@ import {
   type Obstacle,
 } from "./world.ts";
 
-export const CELL_SIZE = 0.5;
+export const CELL_SIZE = 1;
 
 const SQRT2 = Math.SQRT2;
 const DIRS: Array<[number, number, number]> = [
@@ -251,7 +251,7 @@ export class WalkGrid {
     if (this.inBounds(origin.cx, origin.cz) && this.isWalkableCell(origin.cx, origin.cz)) {
       return origin;
     }
-    const maxRadius = Math.max(this.cols, this.rows);
+    const maxRadius = 24;
     for (let radius = 1; radius <= maxRadius; radius += 1) {
       let best: Cell | null = null;
       let bestDist = Number.POSITIVE_INFINITY;

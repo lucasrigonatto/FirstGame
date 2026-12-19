@@ -19,6 +19,7 @@ import { createTooltips, itemTooltip, lifeSkillTooltip, skillTooltip, worldToolt
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
+import { ZONE_NAMES, zoneAt } from "./zones.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
 import { equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
@@ -55,6 +56,8 @@ type DebugApi = {
   enemyHp: number;
   gold: () => number;
   giveGold: (amount: number) => void;
+  zone: () => string;
+  pathMs: () => number;
   fishSpots: () => Array<{ id: string; x: number; z: number; yieldLeft: number }>;
   setYield: (id: string, value: number) => void;
   treesInWater: () => number;
@@ -64,7 +67,7 @@ type DebugApi = {
 export function startGame(root: HTMLElement): void {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd7c4a0);
-  scene.fog = new THREE.Fog(0xcbb892, 52, 128);
+  scene.fog = new THREE.Fog(0xcbb892, 70, 210);
   scene.add(createSky());
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -113,7 +116,7 @@ export function startGame(root: HTMLElement): void {
   });
 
   let viewSize = 15;
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 220);
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 420);
   const look = new THREE.Vector3(0, 1.1, 11.5);
   const offset = new THREE.Vector3();
 
@@ -133,6 +136,7 @@ export function startGame(root: HTMLElement): void {
   sun.shadow.normalBias = 0.035;
   sun.shadow.radius = 2.6;
   scene.add(sun);
+  scene.add(sun.target);
 
   const town = buildTown();
   const field = buildField();
@@ -140,7 +144,10 @@ export function startGame(root: HTMLElement): void {
 
   const params = new URLSearchParams(window.location.search);
   const spawn = params.get("spawn");
-  if (spawn === "field") {
+  if (spawn === "town") {
+    state.x = 0;
+    state.z = 4;
+  } else if (spawn === "field") {
     state.x = 0;
     state.z = 30;
   } else if (spawn === "forge") {
@@ -275,6 +282,11 @@ export function startGame(root: HTMLElement): void {
   }
   const fishingRig = createFishingRig(scene);
   const tipWorld = new THREE.Vector3();
+  const zoneBanner = document.createElement("div");
+  zoneBanner.className = "zone-banner";
+  root.appendChild(zoneBanner);
+  let currentZone = zoneAt(state.x, state.z);
+  let zoneBannerUntil = 0;
   const hoverTip = document.createElement("div");
   hoverTip.className = "world-tip hidden";
   root.appendChild(hoverTip);
@@ -1325,6 +1337,8 @@ export function startGame(root: HTMLElement): void {
       state.gold = inventory.gold;
       renderInventory();
     },
+    zone: () => currentZone,
+    pathMs: () => lastPathMs,
     fishSpots: () => nodes.filter((node) => node.kind === "fish-pond" || node.kind === "fish-river").map((node) => ({ id: node.id, x: node.x, z: node.z, yieldLeft: node.yieldLeft })),
     setYield: (id, value) => {
       const node = nodes.find((entry) => entry.id === id);
@@ -1753,6 +1767,20 @@ export function startGame(root: HTMLElement): void {
     debug.hp = state.hp;
     debug.enemyHp = enemies.find((enemy) => enemy.alive)?.hp ?? 0;
 
+    const zone = zoneAt(player.position.x, player.position.z);
+    if (zone !== currentZone) {
+      currentZone = zone;
+      zoneBanner.textContent = ZONE_NAMES[zone];
+      zoneBanner.classList.add("visible");
+      zoneBannerUntil = time + 2.2;
+    }
+    if (zoneBannerUntil > 0 && time >= zoneBannerUntil) {
+      zoneBanner.classList.remove("visible");
+      zoneBannerUntil = 0;
+    }
+    sun.position.set(player.position.x + 28, 42, player.position.z + 18);
+    sun.target.position.set(player.position.x, 0, player.position.z);
+    sun.target.updateMatrixWorld();
     follow.set(player.position.x, 1.1, player.position.z);
     look.lerp(follow, 1 - Math.exp(-6 * dt));
 
