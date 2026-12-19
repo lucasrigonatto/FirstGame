@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
-import { addSkillXp, createGameState, totalLevel, xpProgress } from "./game-state.ts";
+import { addSkillXp, createGameState, totalLevel, xpProgress, type SkillId } from "./game-state.ts";
 import { loadGame, readSavedEquipment, readSavedInventory, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
@@ -15,6 +15,7 @@ import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
 import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
 import { iconImg } from "./icons.ts";
+import { createTooltips, itemTooltip, lifeSkillTooltip, skillTooltip, worldTooltip } from "./tooltips.ts";
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
@@ -405,6 +406,7 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     shopPanel.innerHTML = renderShop(activeShop, shopTab, inventory.gold, inventory.slots);
+    bindItemTips?.();
   };
   const openShop = (shop: ShopDef): void => {
     activeShop = shop;
@@ -463,12 +465,41 @@ export function startGame(root: HTMLElement): void {
       showMessage(`Sold ${ITEMS[slot.id].name} for ${price}g`);
     }
   });
+  let bindItemTips: (() => void) | null = null;
   const renderInventory = (): void => {
     invPanel.innerHTML = `<h2>Inventory</h2><div class="inv-grid">${inventory.slots
-      .map((slot) => `<div class="inv-slot">${slot ? `${iconImg(slot.id, 26)}<span>${slot.count}</span>` : ""}</div>`)
+      .map((slot) => `<div class="inv-slot"${slot ? ` data-item="${slot.id}" data-count="${slot.count}"` : ""}>${slot ? `${iconImg(slot.id, 26)}<span>${slot.count}</span>` : ""}</div>`)
       .join("")}</div><div class="inv-gold">${iconImg("gold", 18)} ${inventory.gold}</div>`;
+    bindItemTips?.();
   };
   renderInventory();
+  const tips = createTooltips(root);
+  bindItemTips = (): void => {
+    invPanel.querySelectorAll<HTMLElement>("[data-item]").forEach((slot) => {
+      tips.bind(slot, () => itemTooltip(slot.dataset.item as ItemId, Number(slot.dataset.count ?? 1)));
+    });
+    gearPanel.querySelectorAll<HTMLElement>("[data-slot]").forEach((slot) => {
+      const worn = equipment[slot.dataset.slot as keyof typeof equipment];
+      if (worn) {
+        tips.bind(slot, () => itemTooltip(worn.id, 1));
+      }
+    });
+    shopPanel.querySelectorAll<HTMLElement>("[data-buy]").forEach((slot) => {
+      tips.bind(slot, () => itemTooltip(slot.dataset.buy as ItemId, 1));
+    });
+    shopPanel.querySelectorAll<HTMLElement>("[data-sell]").forEach((slot) => {
+      const item = inventory.slots[Number(slot.dataset.sell)];
+      if (item) {
+        tips.bind(slot, () => itemTooltip(item.id, item.count));
+      }
+    });
+  };
+  document.querySelectorAll<HTMLElement>(".hotbar-slot").forEach((slot) => {
+    tips.bind(slot, () => skillTooltip(Number(slot.dataset.slot), state));
+  });
+  document.querySelectorAll<HTMLElement>("[data-skill]").forEach((card) => {
+    tips.bind(card, () => lifeSkillTooltip(card.dataset.skill as SkillId, state));
+  });
   const gearPanel = document.createElement("div");
   gearPanel.className = "gear-panel hidden";
   root.appendChild(gearPanel);
@@ -498,12 +529,14 @@ export function startGame(root: HTMLElement): void {
     gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-stats">Damage ${5 + totals.damage} · Defense ${totals.defense}<br>HP ${state.maxHp} · MP ${state.maxMp}</div><div class="gear-grid">${EQUIP_SLOTS.map(
       (slot) => `<button class="gear-slot" data-slot="${slot.id}" type="button"><span>${slot.label}</span>${equipment[slot.id] ? `${iconImg(equipment[slot.id]!.id, 22)} ${ITEMS[equipment[slot.id]!.id].name}` : "Empty"}</button>`,
     ).join("")}</div>`;
+    bindItemTips?.();
   };
   const syncGear = (): void => {
     player.applyGear(equipment);
     renderGear();
     renderInventory();
   };
+  bindItemTips?.();
   const equipFromInventory = (index: number): void => {
     const slot = inventory.slots[index];
     if (!slot) {
@@ -1046,6 +1079,7 @@ export function startGame(root: HTMLElement): void {
     if (!picked) {
       hoverRing.visible = false;
       hoverTip.classList.add("hidden");
+      tips.hideWorld();
       setCursor(armedSlot !== null ? "armed" : null);
       return;
     }
@@ -1053,14 +1087,15 @@ export function startGame(root: HTMLElement): void {
     hoverRing.visible = true;
     hoverRing.position.x = pos.x;
     hoverRing.position.z = pos.z;
-    if (picked.kind === "node") {
-      hoverTip.textContent = picked.name;
-      hoverTip.classList.remove("hidden");
-      hoverTip.style.left = `${event.clientX + 14}px`;
-      hoverTip.style.top = `${event.clientY + 14}px`;
-    } else {
-      hoverTip.classList.add("hidden");
-    }
+    hoverTip.classList.add("hidden");
+    const node = nodes.find((entry) => entry.id === picked.id);
+    const extra = picked.kind === "npc"
+      ? picked.id === "pim" ? "Sells combat goods." : picked.id === "lila" ? "Sells gathering supplies and buys materials." : "Click to talk."
+      : node
+        ? `${node.kind === "tree" ? "Needs an axe." : node.kind === "vein" ? "Needs a pickaxe." : node.kind.startsWith("fish") ? "Needs a fishing rod." : "Click to use."} Yield ${node.yieldLeft}.`
+        : "";
+    tips.showWorld(worldTooltip(picked.kind, picked.name, extra), event.clientX, event.clientY);
+    tips.move(event.clientX, event.clientY);
     const material = hoverRing.material as THREE.MeshBasicMaterial;
     material.color.set(picked.kind === "hostile" ? 0xd64545 : picked.kind === "npc" ? 0xf0c14a : 0x5dbe6a);
     setCursor(armedSlot !== null && picked.kind === "hostile" ? "armed" : picked.kind);
