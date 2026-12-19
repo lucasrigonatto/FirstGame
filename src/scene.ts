@@ -101,6 +101,22 @@ export function startGame(root: HTMLElement): void {
   const field = buildField();
   scene.add(town.group, field.group);
 
+  const params = new URLSearchParams(window.location.search);
+  const spawn = params.get("spawn");
+  if (spawn === "field") {
+    state.x = 0;
+    state.z = 30;
+  } else if (spawn === "forge") {
+    state.x = 10.6;
+    state.z = -3.2;
+  } else if (spawn === "pond") {
+    state.x = 16.5;
+    state.z = 57.5;
+  } else if (spawn === "cliff") {
+    state.x = 38.5;
+    state.z = 62;
+  }
+
   const player = createPlayer();
   player.position.set(state.x, 0, state.z);
   scene.add(player.group);
@@ -761,8 +777,20 @@ export function startGame(root: HTMLElement): void {
 
   const clock = new THREE.Clock();
   const follow = new THREE.Vector3();
+  const debugOn = params.get("debug") === "1";
+  const debugOverlay = document.createElement("div");
+  debugOverlay.className = "debug-overlay";
+  debugOverlay.style.display = debugOn ? "block" : "none";
+  root.appendChild(debugOverlay);
+  let frames = 0;
+  let fps = 0;
+  let fpsStamp = performance.now();
 
   const tick = (): void => {
+    if (document.hidden) {
+      requestAnimationFrame(tick);
+      return;
+    }
     const rawDt = Math.min(clock.getDelta(), 0.05);
     const time = clock.elapsedTime;
     const dt = time < hitPauseUntil ? 0 : rawDt;
@@ -1033,6 +1061,15 @@ export function startGame(root: HTMLElement): void {
 
     renderer.render(scene, camera);
     labels.render(scene, camera);
+    frames += 1;
+    if (performance.now() - fpsStamp >= 500) {
+      fps = Math.round((frames * 1000) / (performance.now() - fpsStamp));
+      frames = 0;
+      fpsStamp = performance.now();
+    }
+    if (debugOn) {
+      debugOverlay.textContent = `FPS ${fps}  draws ${renderer.info.render.calls}  path ${lastPathMs.toFixed(1)}ms  ${player.position.x.toFixed(1)}, ${player.position.z.toFixed(1)}`;
+    }
     requestAnimationFrame(tick);
   };
 

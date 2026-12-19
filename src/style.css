@@ -653,6 +653,17 @@ canvas.cursor-armed {
   pointer-events: auto;
 }
 
+.debug-overlay {
+  position: absolute;
+  left: 16px;
+  top: 150px;
+  padding: 6px 8px;
+  background: rgba(32, 24, 16, 0.72);
+  color: #fff8e8;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
 .buff-icon {
   position: absolute;
   left: 16px;
