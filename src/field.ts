@@ -3,6 +3,7 @@ import { contactDisc, createWaterMaterial, makeRoadTexture } from "./polish.ts";
 import { createNameTag } from "./nametag.ts";
 import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
+import { FIELD_OAKS, FIELD_PINES } from "./gathering.ts";
 
 function std(color: number, roughness = 0.75): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.03 });
@@ -14,16 +15,16 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   group.scale.setScalar(scale);
   group.userData.baseScale = scale;
   group.add(contactDisc(0.85));
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8), std(0x6b4226, 0.9));
-  trunk.position.y = 0.55;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 2.0, 8), std(0x6b4226, 0.9));
+  trunk.position.y = 1.0;
   trunk.castShadow = true;
   group.add(trunk);
   const greens = [0x246b32, 0x3d9a48, 0x62b85a];
   const foliage = new THREE.Group();
-  foliage.position.y = 1.2;
-  for (let i = 0; i < 3; i += 1) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15 - i * 0.22, 1.5, 8), std(greens[i] ?? 0x2f7d3a, 0.8));
-    cone.position.y = 0.15 + i * 0.85;
+  foliage.position.y = 2.0;
+  for (let i = 0; i < 4; i += 1) {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.45 - i * 0.24, 1.8, 8), std(greens[i % 3] ?? 0x2f7d3a, 0.8));
+    cone.position.y = 0.2 + i * 0.95;
     cone.castShadow = true;
     foliage.add(cone);
   }
@@ -33,6 +34,37 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   group.userData.pine = true;
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.28, 8), std(0x6b4226, 0.9));
   stump.position.y = 0.14;
+  stump.visible = false;
+  group.add(stump);
+  group.userData.stump = stump;
+  return group;
+}
+
+function makeOak(x: number, z: number, scale: number): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.scale.setScalar(scale);
+  group.userData.baseScale = scale;
+  group.userData.pine = true;
+  group.add(contactDisc(1.1));
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 2.4, 8), std(0x6a4328, 0.88));
+  trunk.position.y = 1.2;
+  trunk.castShadow = true;
+  group.add(trunk);
+  const foliage = new THREE.Group();
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), std(0x3f8a3a, 0.78));
+  canopy.position.y = 3.1;
+  canopy.scale.set(1.15, 0.85, 1.1);
+  canopy.castShadow = true;
+  const side = canopy.clone();
+  side.position.set(0.8, 2.7, 0.2);
+  side.scale.setScalar(0.7);
+  foliage.add(canopy, side);
+  group.add(foliage);
+  group.userData.foliage = foliage;
+  group.userData.phase = x * 0.2 + z * 0.15;
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.32, 8), std(0x6a4328, 0.9));
+  stump.position.y = 0.16;
   stump.visible = false;
   group.add(stump);
   group.userData.stump = stump;
@@ -69,6 +101,7 @@ function blocked(x: number, z: number): boolean {
   if (Math.abs(x) < 3 && z < -32 && z > -110) return true;
   if (z > 44.4 && z < 51.6) return true;
   if (Math.hypot(x - 16.5, z - 64) < 6.1) return true;
+  if (Math.abs(x) < 36 && Math.abs(z) < 36) return true;
   return false;
 }
 
@@ -281,31 +314,43 @@ export function buildField(): WorldBuild {
     ripples.push(ring);
   }
 
-  const pineSpots: Array<[number, number, number]> = [
-    [-18, 30, 1.1],
-    [-22, 36, 0.9],
-    [-16, 40, 1.2],
-    [-26, 58, 1],
-    [-20, 70, 1.15],
-    [-12, 78, 0.95],
-    [22, 32, 1.05],
-    [26, 38, 0.88],
-    [20, 54, 1.2],
-    [28, 60, 1],
-    [24, 74, 1.1],
-    [10, 82, 0.92],
-    [-8, 86, 1.05],
-    [32, 40, 0.8],
-    [-32, 38, 0.85],
-    [6, 28, 0.7],
-    [-7, 27, 0.75],
-  ];
-  for (const [x, z, scale] of pineSpots) {
-    const pine = makePine(x, z, scale);
+  for (const [x, z] of FIELD_PINES) {
+    const pine = makePine(x, z, 1.55);
     pines.push(pine);
     group.add(pine);
-    obstacles.push({ kind: "circle", x, z, r: 0.55 * scale });
+    obstacles.push({ kind: "circle", x, z, r: 0.7 });
   }
+  for (const [x, z] of FIELD_OAKS) {
+    const oak = makeOak(x, z, 1.45);
+    pines.push(oak);
+    group.add(oak);
+    obstacles.push({ kind: "circle", x, z, r: 0.85 });
+  }
+
+  const forestCount = 70;
+  const trunkMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.3, 2.2, 6), std(0x6a4328, 0.9), forestCount);
+  const crownMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1.5, 8, 6), std(0x3a7d38, 0.8), forestCount);
+  const forestDummy = new THREE.Object3D();
+  let planted = 0;
+  for (let i = 0; i < 120 && planted < forestCount; i += 1) {
+    const x = 50 + ((i * 17) % 90);
+    const z = 36 + ((i * 23) % 80);
+    if (blocked(x, z)) continue;
+    forestDummy.position.set(x, 1.1, z);
+    forestDummy.scale.setScalar(1);
+    forestDummy.updateMatrix();
+    trunkMesh.setMatrixAt(planted, forestDummy.matrix);
+    forestDummy.position.y = 3.0;
+    forestDummy.updateMatrix();
+    crownMesh.setMatrixAt(planted, forestDummy.matrix);
+    obstacles.push({ kind: "circle", x, z, r: 0.7 });
+    planted += 1;
+  }
+  trunkMesh.count = planted;
+  crownMesh.count = planted;
+  trunkMesh.castShadow = true;
+  crownMesh.castShadow = true;
+  group.add(trunkMesh, crownMesh);
 
   const tuftGeo = new THREE.ConeGeometry(0.12, 0.38, 5);
   group.add(

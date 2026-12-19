@@ -16,6 +16,10 @@ export const FIELD_PINES: Array<[number, number]> = [
   [-8, 86], [32, 40], [-32, 38], [6, 28], [-7, 27],
 ];
 
+export const FIELD_OAKS: Array<[number, number]> = [
+  [58, 42], [66, 54], [74, 68], [52, 80], [62, 96], [80, 48],
+];
+
 export function rollYield(): number {
   return 10 + Math.floor(Math.random() * 11);
 }
@@ -47,7 +51,7 @@ export function relocateFishSpot(node: GatherNode, nodes: GatherNode[]): void {
 }
 
 export function createNodes(): GatherNode[] {
-  const trees = FIELD_PINES.filter((pine) => pine[1] >= 26).map((pine, index) => ({
+  const pines = FIELD_PINES.filter((pine) => pine[1] >= 26).map((pine, index) => ({
     id: `tree-${index}`,
     kind: "tree" as const,
     name: "Pine",
@@ -56,6 +60,16 @@ export function createNodes(): GatherNode[] {
     yieldLeft: rollYield(),
     respawnAt: 0,
   }));
+  const oaks = FIELD_OAKS.map((oak, index) => ({
+    id: `oak-${index}`,
+    kind: "tree" as const,
+    name: "Oak",
+    x: oak[0],
+    z: oak[1],
+    yieldLeft: rollYield(),
+    respawnAt: 0,
+  }));
+  const trees = [...pines, ...oaks];
   const veins = [57.2, 60.4, 63.6, 66.6].map((z, index) => ({
     id: `vein-${index}`,
     kind: "vein" as const,

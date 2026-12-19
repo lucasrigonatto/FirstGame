@@ -4,12 +4,12 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 6 in progress — Parts A-E landed; Parts F-J still open**
+**Phase 6 in progress — Parts A-F landed; Parts G-J still open**
 
 ## What was just done
 
-- Part E: river and pond flow slowed. Banks gained sand, lily pads, ford stepping stones, and fish silhouettes.
-- River fishing spot 3 moved off the bridge to 24, 48.2.
+- Part F: pines are taller with thicker trunks. Oaks with round canopies were added as choppable trees.
+- East forest uses instanced trunks and crowns.
 
 ## Part commits
 
@@ -17,16 +17,17 @@ Updated at every push. Appa reads this file to know where the project stands.
 - Phase 6 B `66d3d78`
 - Phase 6 C `287a8d8`
 - Phase 6 D `43b5e15`
-- Phase 6 E this commit
+- Phase 6 E `7a65130`
+- Phase 6 F this commit
 
 ## Performance
 
-- Pond view: FPS 123, draws 460.
+- East forest: FPS 165, draws 243, path 2.4ms.
 
 ## Acceptance notes
 
-- Six fishing spots remain: 2 pond, 4 river, all inside water.
-- Screenshot showed lily pads, stepping stones, and the bridge.
+- Walked to oak-0 at 59.5, 41.7. Zone label read East Forest.
+- Chopping the oak left a stump and raised logs from 0 to 2.
 
 ## Notes for Appa
 
