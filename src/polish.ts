@@ -54,13 +54,13 @@ export function createWaterMaterial(flowX: number, flowZ: number): THREE.ShaderM
       varying vec2 vUv;
       void main() {
         vec2 uv = vUv * vec2(10.0, 3.0) + uFlow * uTime;
-        float wave = sin(uv.x * 8.0 + sin(uv.y * 5.0 + uTime * 1.4)) * 0.5 + 0.5;
-        float stripe = sin((uv.x + uv.y) * 14.0 - uTime * 2.2) * 0.5 + 0.5;
-        float spark = step(0.975, fract(sin(dot(floor(uv * 18.0), vec2(12.9898, 78.233))) * 43758.5453 + uTime * 3.0));
+        float wave = sin(uv.x * 8.0 + sin(uv.y * 5.0 + uTime * 0.45)) * 0.5 + 0.5;
+        float stripe = sin((uv.x + uv.y) * 14.0 - uTime * 0.7) * 0.5 + 0.5;
+        float spark = step(0.975, fract(sin(dot(floor(uv * 18.0), vec2(12.9898, 78.233))) * 43758.5453 + uTime * 0.8));
         vec3 deep = vec3(0.16, 0.46, 0.66);
         vec3 light = vec3(0.42, 0.76, 0.86);
         vec3 color = mix(deep, light, wave * 0.45 + stripe * 0.25);
-        float band = sin(vUv.y * 18.0 + uTime * 1.1 + wave) * 0.5 + 0.5;
+        float band = sin(vUv.y * 18.0 + uTime * 0.35 + wave) * 0.5 + 0.5;
         color = mix(color, vec3(0.78, 0.92, 0.96), band * 0.16);
         color += spark * 0.42;
         gl_FragColor = vec4(color, 0.9);

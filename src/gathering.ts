@@ -32,6 +32,9 @@ export function relocateFishSpot(node: GatherNode, nodes: GatherNode[]): void {
     } else {
       const side = Math.random() < 0.5 ? -1 : 1;
       x = side * (5 + Math.random() * 22);
+      if (Math.abs(x - 14) < 4) {
+        x += side * 6;
+      }
       z = 46.2 + Math.random() * 3.4;
     }
     const clash = nodes.some((other) => other.id !== node.id && (other.kind === "fish-pond" || other.kind === "fish-river") && Math.hypot(other.x - x, other.z - z) < 2.2);
@@ -70,7 +73,7 @@ export function createNodes(): GatherNode[] {
     { id: "river-spot-0", kind: "fish-river", name: "Fishing spot", x: -14, z: 47.2, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "river-spot-1", kind: "fish-river", name: "Fishing spot", x: -7, z: 48.6, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "river-spot-2", kind: "fish-river", name: "Fishing spot", x: 9, z: 47.4, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot-3", kind: "fish-river", name: "Fishing spot", x: 16, z: 48.8, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot-3", kind: "fish-river", name: "Fishing spot", x: 24, z: 48.2, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "campfire", kind: "campfire", name: "Campfire", x: -8.5, z: -4.5, yieldLeft: 999, respawnAt: 0 },
     { id: "workbench", kind: "workbench", name: "Workshop", x: 18.6, z: -6.6, yieldLeft: 999, respawnAt: 0 },
   ];

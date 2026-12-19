@@ -4,41 +4,29 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 6 in progress — Parts A-D landed; Parts E-J still open**
-
-Keep: yellow route line, English only, no quests, no day/night, no sound, no multiplayer.
+**Phase 6 in progress — Parts A-E landed; Parts F-J still open**
 
 ## What was just done
 
-- Part D: stone roads from the south gate, bridge road, west gate, and north gate.
-- Arched-style stone bridge at x 14 with parapets, pillars, and foam. Ford remains a shallow crossing.
-- Signposts mark South Fields, Bridge, West Cliffs, and North Mountains.
+- Part E: river and pond flow slowed. Banks gained sand, lily pads, ford stepping stones, and fish silhouettes.
+- River fishing spot 3 moved off the bridge to 24, 48.2.
 
 ## Part commits
 
 - Phase 6 A `b4e70cc`
 - Phase 6 B `66d3d78`
 - Phase 6 C `287a8d8`
-- Phase 6 D this commit
+- Phase 6 D `43b5e15`
+- Phase 6 E this commit
 
 ## Performance
 
-- Bridge view after crossing: FPS 128, draws 464, path 1.4ms.
-- Later bridge view: FPS 70, draws 620.
+- Pond view: FPS 123, draws 460.
 
 ## Acceptance notes
 
-- Hero spawned at 14, 42 and walked across the bridge to 14, 55.8.
-- Ford is still visible beside the bridge.
-
-## Known bugs / limits
-
-- Roadside lanterns and field fences are still sparse.
-- No quests.
-
-## Questions for Appa
-
-- Please cross the bridge and the ford. Does the bridge read as stone?
+- Six fishing spots remain: 2 pond, 4 river, all inside water.
+- Screenshot showed lily pads, stepping stones, and the bridge.
 
 ## Notes for Appa
 

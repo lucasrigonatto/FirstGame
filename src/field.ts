@@ -88,8 +88,8 @@ export function buildField(): WorldBuild {
   const obstacles: Obstacle[] = [];
   const ripples: THREE.Mesh[] = [];
   const pines: THREE.Group[] = [];
-  const riverMat = createWaterMaterial(0.18, 0.02);
-  const pondMat = createWaterMaterial(0.04, 0.08);
+  const riverMat = createWaterMaterial(0.045, 0.006);
+  const pondMat = createWaterMaterial(0.012, 0.02);
 
   const grassMap = makeGrassTexture();
   grassMap.repeat.set(72, 72);
@@ -177,13 +177,46 @@ export function buildField(): WorldBuild {
   }
 
   const bankMat = new THREE.MeshStandardMaterial({ color: 0xc2b48a, roughness: 0.92 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c49a, roughness: 0.95 });
   for (const z of [44.7, 51.3]) {
     const bank = new THREE.Mesh(new THREE.PlaneGeometry(90, 1.1), bankMat);
     bank.rotation.x = -Math.PI / 2;
     bank.position.set(0, 0.045, z);
     bank.receiveShadow = true;
     group.add(bank);
+    const sand = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.7), sandMat);
+    sand.rotation.x = -Math.PI / 2;
+    sand.position.set(0, 0.048, z > 48 ? z + 0.7 : z - 0.7);
+    group.add(sand);
   }
+  const lilyGeo = new THREE.CircleGeometry(0.28, 8);
+  lilyGeo.rotateX(-Math.PI / 2);
+  const lilies = new THREE.InstancedMesh(lilyGeo, new THREE.MeshStandardMaterial({ color: 0x3f8f46, roughness: 0.7 }), 24);
+  const lilyDummy = new THREE.Object3D();
+  for (let i = 0; i < 24; i += 1) {
+    const side = i % 2 === 0 ? 45.6 : 50.4;
+    lilyDummy.position.set(-30 + i * 2.4, 0.07, side);
+    lilyDummy.rotation.y = i;
+    lilyDummy.updateMatrix();
+    lilies.setMatrixAt(i, lilyDummy.matrix);
+  }
+  group.add(lilies);
+  for (let i = 0; i < 5; i += 1) {
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0x9a9186, roughness: 0.9 }));
+    step.position.set(-1.4 + i * 0.7, 0.08, 47.2 + (i % 2) * 0.8);
+    group.add(step);
+  }
+  const fishShadow = new THREE.MeshStandardMaterial({ color: 0x1d4f66, transparent: true, opacity: 0.45, roughness: 0.4 });
+  for (const [x, z] of [[-14, 47.2], [-7, 48.6], [9, 47.4], [24, 48.2], [16.5, 61.2], [18.8, 65.4]] as Array<[number, number]>) {
+    const silhouette = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), fishShadow);
+    silhouette.scale.set(1.8, 0.25, 0.7);
+    silhouette.position.set(x + 0.4, 0.06, z + 0.3);
+    group.add(silhouette);
+  }
+  const pondLily = lilies.clone();
+  pondLily.position.set(16.5, 0, 64);
+  pondLily.scale.setScalar(0.7);
+  group.add(pondLily);
 
   obstacles.push(
     { kind: "aabb", minX: -46, maxX: -3.3, minZ: 45.1, maxZ: 50.9 },
