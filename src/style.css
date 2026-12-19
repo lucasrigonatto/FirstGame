@@ -653,6 +653,21 @@ canvas.cursor-armed {
   pointer-events: auto;
 }
 
+.buff-icon {
+  position: absolute;
+  left: 16px;
+  bottom: 108px;
+  padding: 4px 8px;
+  background: var(--paper);
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.buff-icon.hidden {
+  display: none;
+}
+
 .game-message.visible {
   display: block;
   position: absolute;

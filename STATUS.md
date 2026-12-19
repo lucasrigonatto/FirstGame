@@ -4,32 +4,31 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part F — inventory and gathering**
+**Phase 3 Part G — food versus potions**
 
-Parts G-H are not started yet.
+Part H is not started yet.
 
 ## What was just done
 
-- Inventory is a 5x6 grid, toggled with I. Items stack to 99. Gold stacks to 999.
-- Field pines can be chopped for logs. A tree falls after its hidden 10-20 yield and returns after 30s.
-- A workbench by the forge crafts planks, a wooden shield, and a wooden boomerang.
-- Pond fishing gives Lake Trout. River fishing gives River Salmon. Spots move after 10-20 catches.
-- Ground ore rocks were removed. A cliff wall has copper veins that never deplete. Mining ticks every 2.4s.
-- One town campfire cooks raw fish. Low-level cooks can burn.
+- Cooked Lake Trout heals over 4 ticks and grants +Defense for 60s.
+- Cooked River Salmon heals over 5 ticks and grants +Damage for 60s.
+- Eating again refreshes the heal ticks and buff. It does not stack.
+- Minor Health Potion heals 30 HP instantly, with a 1s shared cooldown.
+- Elder Rowan gives 3 potions at the end of the first full tutorial.
+- Heal ticks show green floating numbers. Buff expiry shows a message.
 
 ## What is next
 
-Part G: food versus potions.
+Part H: cheap cleanup, screenshot, and final acceptance.
 
 ## Known bugs / limits
 
-- Eating and potions are not wired yet.
-- Tree chop was verified: 5 logs after reaching a pine.
+- Potion drink was verified by consuming the item. HP was already full, so the number did not rise.
 
 ## Questions for Appa
 
-- None for Part F.
+- None for Part G.
 
 ## Notes for Appa
 
-- No quests. No new regions.
+- No quests.

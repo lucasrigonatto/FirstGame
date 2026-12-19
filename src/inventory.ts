@@ -17,6 +17,11 @@ export type ItemDef = {
   icon: string;
   stack: number;
   type: "material" | "food" | "potion" | "equipment";
+  healTicks?: number;
+  healPerTick?: number;
+  instantHeal?: number;
+  buff?: string;
+  buffSeconds?: number;
 };
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -26,11 +31,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   "wooden-boomerang": { id: "wooden-boomerang", name: "Wooden Boomerang", icon: "B", stack: 1, type: "equipment" },
   "lake-trout": { id: "lake-trout", name: "Lake Trout", icon: "T", stack: 99, type: "food" },
   "river-salmon": { id: "river-salmon", name: "River Salmon", icon: "R", stack: 99, type: "food" },
-  "cooked-lake-trout": { id: "cooked-lake-trout", name: "Lake Trout", icon: "T", stack: 99, type: "food" },
-  "cooked-river-salmon": { id: "cooked-river-salmon", name: "River Salmon", icon: "R", stack: 99, type: "food" },
+  "cooked-lake-trout": { id: "cooked-lake-trout", name: "Lake Trout", icon: "T", stack: 99, type: "food", healTicks: 4, healPerTick: 3, buff: "+Defense", buffSeconds: 60 },
+  "cooked-river-salmon": { id: "cooked-river-salmon", name: "River Salmon", icon: "R", stack: 99, type: "food", healTicks: 5, healPerTick: 3, buff: "+Damage", buffSeconds: 60 },
   "burnt-fish": { id: "burnt-fish", name: "Burnt Fish", icon: "X", stack: 99, type: "food" },
   "copper-ore": { id: "copper-ore", name: "Copper Ore", icon: "O", stack: 99, type: "material" },
-  "minor-health-potion": { id: "minor-health-potion", name: "Minor Health Potion", icon: "+", stack: 99, type: "potion" },
+  "minor-health-potion": { id: "minor-health-potion", name: "Minor Health Potion", icon: "+", stack: 99, type: "potion", instantHeal: 30 },
 };
 
 export type Slot = { id: ItemId; count: number } | null;

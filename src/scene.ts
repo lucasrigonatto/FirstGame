@@ -32,6 +32,8 @@ type DebugApi = {
   clickHostile: () => void;
   clickNode: (id: string) => void;
   logs: () => number;
+  givePotion: () => void;
+  potions: () => number;
   holdKey: (code: string, down: boolean) => void;
   pressSkill: (slot: number) => void;
   hp: number;
@@ -69,6 +71,11 @@ export function startGame(root: HTMLElement): void {
     talked.add(id);
     const npc = town.npcs.find((entry) => entry.id === id);
     npc?.setQuestMarker(false);
+    if (id === "elder-rowan" && !inventory.count("minor-health-potion")) {
+      inventory.add("minor-health-potion", 3);
+      renderInventory();
+      showMessage("Elder Rowan gives you 3 Minor Health Potions");
+    }
   });
 
   let viewSize = 15;
@@ -194,6 +201,51 @@ export function startGame(root: HTMLElement): void {
       .join("")}</div><div class="inv-gold">Gold ${inventory.gold}</div>`;
   };
   renderInventory();
+  let foodTicks = 0;
+  let foodHeal = 0;
+  let foodReady = 0;
+  let potionReady = 0;
+  let buffName = "";
+  let buffUntil = 0;
+  const buffIcon = document.createElement("div");
+  buffIcon.className = "buff-icon hidden";
+  root.appendChild(buffIcon);
+
+  invPanel.addEventListener("click", (event) => {
+    const slotEl = (event.target as HTMLElement).closest(".inv-slot");
+    if (!slotEl) {
+      return;
+    }
+    const index = [...invPanel.querySelectorAll(".inv-slot")].indexOf(slotEl);
+    const slot = inventory.slots[index];
+    if (!slot) {
+      return;
+    }
+    const def = ITEMS[slot.id];
+    const now = clock.elapsedTime;
+    if (def.type === "potion" && def.instantHeal) {
+      if (now < potionReady) {
+        return;
+      }
+      inventory.remove(slot.id, 1);
+      state.hp = Math.min(state.maxHp, state.hp + def.instantHeal);
+      potionReady = now + 1;
+      floatText(`+${def.instantHeal}`, "heal", player.position.x, player.position.z);
+      renderInventory();
+      return;
+    }
+    if (def.type === "food" && def.healTicks && def.healPerTick) {
+      inventory.remove(slot.id, 1);
+      foodTicks = def.healTicks;
+      foodHeal = def.healPerTick;
+      foodReady = now;
+      if (def.buff && def.buffSeconds) {
+        buffName = def.buff;
+        buffUntil = now + def.buffSeconds;
+      }
+      renderInventory();
+    }
+  });
 
   const registry = new InteractRegistry();
   for (const npc of town.npcs) {
@@ -682,6 +734,11 @@ export function startGame(root: HTMLElement): void {
       }
     },
     logs: () => inventory.count("logs"),
+    givePotion: () => {
+      inventory.add("minor-health-potion", 1);
+      renderInventory();
+    },
+    potions: () => inventory.count("minor-health-potion"),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
       if (hostile) {
@@ -750,6 +807,21 @@ export function startGame(root: HTMLElement): void {
           clearTarget();
         }
       }
+    }
+
+    if (foodTicks > 0 && time >= foodReady) {
+      state.hp = Math.min(state.maxHp, state.hp + foodHeal);
+      floatText(`+${foodHeal}`, "heal", player.position.x, player.position.z);
+      foodTicks -= 1;
+      foodReady = time + 1.2;
+    }
+    if (buffName && time < buffUntil) {
+      buffIcon.classList.remove("hidden");
+      buffIcon.textContent = `${buffName} ${Math.ceil(buffUntil - time)}s`;
+    } else if (buffName) {
+      showMessage(`${buffName} faded`);
+      buffName = "";
+      buffIcon.classList.add("hidden");
     }
 
     if (pendingNode && Math.hypot(player.position.x - pendingNode.x, player.position.z - pendingNode.z) < 2.4 && !player.isPathing()) {
