@@ -4,16 +4,15 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 5 in progress — Parts A-E landed; Parts F-I still open**
+**Phase 5 in progress — Parts A-F landed; Parts G-I still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no new monsters, no map expansion.
 
 ## What was just done
 
-- Part E: larger heads and hands, eye hints, softer contact discs, stronger building shade.
-- Field scatter now skips water, path, and town, and adds dirt patches, bushes, berries, mushrooms, and bank reeds.
-- Town has hanging signs, flower boxes, a well, and extra path lanterns.
-- Water has lighter moving bands. Ford edges have foam.
+- Part F: fishing spots sit in the water, 2 in the pond and 4 in the river.
+- Walking away hides the rod, line, and bobber.
+- An exhausted spot relocates inside the same water.
 
 ## Part commits
 
@@ -21,23 +20,23 @@ Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no n
 - Phase 5 B `37a58ad` icons
 - Phase 5 C `b240b9f` Murklet claws
 - Phase 5 D `fe01b6f` tooltips
-- Phase 5 E this commit
+- Phase 5 E `94417be` graphics
+- Phase 5 F this commit
 
 ## Acceptance notes
 
-- Town screenshot showed the well, hanging signs, and lanterns.
-- Ford screenshot showed bank foam, reeds, and lighter water bands. FPS read 161.
-- Eyes are present but small at the default camera distance.
-- A pine still sits in the river. Part G moves trees out of water.
+- Pond cast showed the rod, line, and bobber with the hero on the bank.
+- After walking away, fishing stopped and no line remained.
+- Pond spot `pond-spot-0` moved from 16.5, 61.2 to 17.5, 61.5, still inside the pond. Yield was set to 1 for the relocation check.
 
 ## Known bugs / limits
 
-- Fishing spots and tree placement are still the Phase 4 positions until Parts F and G.
+- A pine still stands in the river until Part G.
 - No quests.
 
 ## Questions for Appa
 
-- Please look at the ford and the town well. Do the signs and reeds read at your zoom?
+- Please fish a pond spot and walk away. Does the line vanish at once?
 
 ## Notes for Appa
 

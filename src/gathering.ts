@@ -20,6 +20,29 @@ export function rollYield(): number {
   return 10 + Math.floor(Math.random() * 11);
 }
 
+export function relocateFishSpot(node: GatherNode, nodes: GatherNode[]): void {
+  for (let attempt = 0; attempt < 16; attempt += 1) {
+    let x = node.x;
+    let z = node.z;
+    if (node.kind === "fish-pond") {
+      const angle = Math.random() * Math.PI * 2;
+      const radius = 1.2 + Math.random() * 2.6;
+      x = 16.5 + Math.cos(angle) * radius;
+      z = 64 + Math.sin(angle) * radius;
+    } else {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      x = side * (5 + Math.random() * 22);
+      z = 46.2 + Math.random() * 3.4;
+    }
+    const clash = nodes.some((other) => other.id !== node.id && (other.kind === "fish-pond" || other.kind === "fish-river") && Math.hypot(other.x - x, other.z - z) < 2.2);
+    if (!clash) {
+      node.x = x;
+      node.z = z;
+      return;
+    }
+  }
+}
+
 export function createNodes(): GatherNode[] {
   const trees = FIELD_PINES.filter((pine) => pine[1] >= 26).map((pine, index) => ({
     id: `tree-${index}`,
@@ -42,8 +65,12 @@ export function createNodes(): GatherNode[] {
   return [
     ...trees,
     ...veins,
-    { id: "pond-spot", kind: "fish-pond", name: "Fishing spot", x: 16.5, z: 58.2, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot", kind: "fish-river", name: "Fishing spot", x: 8, z: 44.4, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "pond-spot-0", kind: "fish-pond", name: "Fishing spot", x: 16.5, z: 61.2, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "pond-spot-1", kind: "fish-pond", name: "Fishing spot", x: 18.8, z: 65.4, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot-0", kind: "fish-river", name: "Fishing spot", x: -14, z: 47.2, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot-1", kind: "fish-river", name: "Fishing spot", x: -7, z: 48.6, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot-2", kind: "fish-river", name: "Fishing spot", x: 9, z: 47.4, yieldLeft: rollYield(), respawnAt: 0 },
+    { id: "river-spot-3", kind: "fish-river", name: "Fishing spot", x: 16, z: 48.8, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "campfire", kind: "campfire", name: "Campfire", x: -8.5, z: -4.5, yieldLeft: 999, respawnAt: 0 },
     { id: "workbench", kind: "workbench", name: "Workshop", x: 18.6, z: -6.6, yieldLeft: 999, respawnAt: 0 },
   ];

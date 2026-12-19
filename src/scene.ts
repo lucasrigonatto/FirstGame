@@ -11,7 +11,7 @@ import { buildTown } from "./town.ts";
 import { createUi } from "./ui.ts";
 import { createDialog, DIALOGS } from "./dialog.ts";
 import { createMurklets, murkletBump } from "./enemies.ts";
-import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
+import { createNodes, relocateFishSpot, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, isAxe, isPickaxe, isRod, sellPrice, type ItemId } from "./inventory.ts";
 import { renderShop, shopForNpc, type ShopDef } from "./shop.ts";
 import { iconImg } from "./icons.ts";
@@ -55,6 +55,9 @@ type DebugApi = {
   enemyHp: number;
   gold: () => number;
   giveGold: (amount: number) => void;
+  fishSpots: () => Array<{ id: string; x: number; z: number; yieldLeft: number }>;
+  setYield: (id: string, value: number) => void;
+  fishing: () => boolean;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -1015,7 +1018,7 @@ export function startGame(root: HTMLElement): void {
       fishPhase = "approach";
       fishingRig.hide();
       player.setFishing(false);
-      pathToInteractable(item, 2.2);
+      pathToInteractable(item, node.kind.startsWith("fish") ? 4.4 : 2.2);
       return;
     }
     if (item.kind === "hostile") {
@@ -1118,6 +1121,10 @@ export function startGame(root: HTMLElement): void {
       autoAttack = false;
       activeNode = null;
       pendingNode = null;
+      fishingRig.hide();
+      player.setFishing(false);
+      player.setGatherTool(null);
+      biteMark.classList.add("hidden");
       dialog.close();
       if (craftQueue.length > 0) {
         stopCraft(true);
@@ -1164,7 +1171,15 @@ export function startGame(root: HTMLElement): void {
     lastPathMs: 0,
     target: null,
     armedSlot: null,
-    clickWorld: (x, z) => issueMove(x, z),
+    clickWorld: (x, z) => {
+      activeNode = null;
+      pendingNode = null;
+      fishingRig.hide();
+      player.setFishing(false);
+      player.setGatherTool(null);
+      biteMark.classList.add("hidden");
+      issueMove(x, z);
+    },
     clickNpc: (name) => {
       const npc = registry.all().find((item) => item.name === name);
       if (npc) {
@@ -1194,6 +1209,14 @@ export function startGame(root: HTMLElement): void {
       state.gold = inventory.gold;
       renderInventory();
     },
+    fishSpots: () => nodes.filter((node) => node.kind === "fish-pond" || node.kind === "fish-river").map((node) => ({ id: node.id, x: node.x, z: node.z, yieldLeft: node.yieldLeft })),
+    setYield: (id, value) => {
+      const node = nodes.find((entry) => entry.id === id);
+      if (node) {
+        node.yieldLeft = value;
+      }
+    },
+    fishing: () => fishingRig.active(),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
       if (hostile) {
@@ -1381,7 +1404,8 @@ export function startGame(root: HTMLElement): void {
       }
     }
 
-    if (activeNode && !player.isPathing() && Math.hypot(player.position.x - activeNode.x, player.position.z - activeNode.z) < 2.6) {
+    const gatherRange = activeNode?.kind.startsWith("fish") ? 4.6 : 2.6;
+    if (activeNode && !player.isPathing() && Math.hypot(player.position.x - activeNode.x, player.position.z - activeNode.z) < gatherRange) {
       if (activeNode.kind === "tree" && time >= gatherReady) {
         player.setGatherTool("axe");
         player.playAttack();
@@ -1445,19 +1469,14 @@ export function startGame(root: HTMLElement): void {
             renderInventory();
             fishingRig.flyFish(activeNode.x, activeNode.z, player.position.x, player.position.z);
             floatText(`+1 ${ITEMS[fish].name}`, "loot", player.position.x, player.position.z);
-            if (activeNode.yieldLeft <= 0) {
+              if (activeNode.yieldLeft <= 0) {
+              relocateFishSpot(activeNode, nodes);
               activeNode.yieldLeft = rollYield();
-              if (activeNode.kind === "fish-pond") {
-                activeNode.x = 14 + Math.random() * 5;
-                activeNode.z = 57.5 + Math.random() * 2;
-              } else {
-                activeNode.x = 4 + Math.random() * 8;
-                activeNode.z = 44.2;
-              }
               const mesh = nodeMeshes.get(activeNode.id);
               mesh?.position.set(activeNode.x, 0, activeNode.z);
               fishingRig.hide();
               player.setFishing(false);
+              player.setGatherTool(null);
               activeNode = null;
               showMessage("The fish moved to a new spot");
             } else {
@@ -1635,6 +1654,7 @@ export function startGame(root: HTMLElement): void {
       craftPanel.classList.add("hidden");
       fishingRig.hide();
       player.setFishing(false);
+      player.setGatherTool(null);
       biteMark.classList.add("hidden");
       dialog.close();
       closeShop();
