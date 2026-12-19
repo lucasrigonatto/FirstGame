@@ -44,7 +44,7 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
     new THREE.MeshStandardMaterial({ color: 0xd7f0c8, roughness: 0.5 }),
   );
   belly.position.set(0, 0.38, 0.28);
-  group.add(body, belly, createNameTag("Murklet"));
+  group.add(body, belly, createNameTag("Murklet", { level: 2 }));
 
   const hpBar = document.createElement("div");
   hpBar.className = "enemy-hp";
@@ -53,6 +53,16 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
 
   let wanderAngle = index;
   let bumpReady = 0;
+  let dyingUntil = 0;
+  let fadeIn = 0;
+  const setOpacity = (opacity: number): void => {
+    group.traverse((child) => {
+      if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
+        child.material.transparent = opacity < 1;
+        child.material.opacity = opacity;
+      }
+    });
+  };
   const actor: EnemyActor = {
     id: `murklet-${index}`,
     name: "Murklet",
@@ -84,21 +94,47 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
       }
       if (actor.hp <= 0) {
         actor.alive = false;
-        actor.respawnAt = now + 8;
-        group.visible = false;
+        dyingUntil = now + 2;
+        actor.respawnAt = now + 10;
         return true;
       }
       return false;
     },
     update: (time, dt, player, now) => {
       if (!actor.alive) {
+        if (dyingUntil > 0 && now < dyingUntil) {
+          const t = 1 - (dyingUntil - now) / 2;
+          group.scale.setScalar(1 - t * 0.55);
+          group.rotation.z = Math.sin(now * 14) * 0.25 * (1 - t);
+          setOpacity(1 - t);
+          return;
+        }
+        if (dyingUntil > 0) {
+          dyingUntil = 0;
+          group.visible = false;
+          group.scale.setScalar(1);
+          group.rotation.z = 0;
+        }
         if (now >= actor.respawnAt) {
           actor.alive = true;
           actor.hp = actor.maxHp;
           group.visible = true;
           group.position.set(actor.home.x, 0, actor.home.z);
+          fadeIn = 0.7;
+          group.scale.setScalar(0.2);
+          setOpacity(0.2);
+          const fill = hpBar.querySelector("div");
+          if (fill instanceof HTMLElement) {
+            fill.style.width = "100%";
+          }
         }
         return;
+      }
+      if (fadeIn > 0) {
+        fadeIn -= dt;
+        const t = 1 - Math.max(0, fadeIn) / 0.7;
+        group.scale.setScalar(0.2 + t * 0.8);
+        setOpacity(0.2 + t * 0.8);
       }
       const hop = Math.abs(Math.sin(time * 6 + index));
       body.scale.set(1 + hop * 0.12, 1 - hop * 0.16, 1 + hop * 0.12);

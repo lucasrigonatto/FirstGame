@@ -27,6 +27,7 @@ export type VfxHandle = {
   dart: (fromX: number, fromZ: number, toX: number, toZ: number) => void;
   roots: (x: number, z: number) => void;
   splat: (x: number, z: number) => void;
+  claws: (x: number, z: number, yaw: number) => void;
   update: (dt: number) => void;
 };
 
@@ -71,6 +72,7 @@ export function createVfx(scene: THREE.Scene): VfxHandle {
   const scorches: Pooled[] = [];
   const darts: Pooled[] = [];
   const roots: Pooled[] = [];
+  const claws: Pooled[] = [];
 
   const slashGeo = new THREE.TorusGeometry(1.7, 0.18, 8, 24, Math.PI * 1.15);
   const ringGeo = new THREE.RingGeometry(0.45, 0.85, 28);
@@ -80,6 +82,7 @@ export function createVfx(scene: THREE.Scene): VfxHandle {
   const scorchGeo = new THREE.CircleGeometry(1.45, 20);
   const dartGeo = new THREE.SphereGeometry(0.22, 8, 8);
   const rootGeo = new THREE.CylinderGeometry(0.07, 0.12, 1.25, 5);
+  const clawGeo = new THREE.TorusGeometry(0.85, 0.07, 6, 14, Math.PI * 0.85);
 
   for (let i = 0; i < 6; i += 1) {
     const mesh = new THREE.Mesh(slashGeo, additive(0xfff4b0, 1));
@@ -126,6 +129,15 @@ export function createVfx(scene: THREE.Scene): VfxHandle {
     const mesh = new THREE.Mesh(rootGeo, additive(0x7ad85a, 0.95));
     scene.add(mesh);
     roots.push(makeItem(mesh));
+  }
+  for (let i = 0; i < 9; i += 1) {
+    const mesh = new THREE.Mesh(
+      clawGeo,
+      new THREE.MeshBasicMaterial({ color: 0xff2a2a, transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide }),
+    );
+    mesh.rotation.x = Math.PI / 2.2;
+    scene.add(mesh);
+    claws.push(makeItem(mesh));
   }
 
   const charge = new THREE.Group();
@@ -313,6 +325,21 @@ export function createVfx(scene: THREE.Scene): VfxHandle {
     splat: (x, z) => {
       burstSparks(x, z, 0x7dcea0, 7);
     },
+    claws: (x, z, yaw) => {
+      for (let i = 0; i < 3; i += 1) {
+        const item = acquire(claws);
+        if (!item) {
+          return;
+        }
+        item.kind = "slash";
+        item.life = 1.6;
+        item.mesh.position.set(x, 1.15 + i * 0.16, z);
+        item.mesh.rotation.set(Math.PI / 2.2, yaw + (i - 1) * 0.4, 0);
+        item.mesh.scale.setScalar(1.7);
+        (item.mesh.material as THREE.MeshBasicMaterial).color.setHex(0xff3b3b);
+      }
+      burstSparks(x, z, 0xff4a4a, 8);
+    },
     update: (dt) => {
       if (charging) {
         charge.rotation.y += dt * 2.4;
@@ -331,6 +358,7 @@ export function createVfx(scene: THREE.Scene): VfxHandle {
       stepPool(scorches, dt);
       stepPool(darts, dt);
       stepPool(roots, dt);
+      stepPool(claws, dt);
       scene.traverse((child) => {
         if (child instanceof THREE.Mesh && typeof child.userData.flash === "number" && child.userData.flash > 0) {
           child.userData.flash -= dt;

@@ -833,7 +833,7 @@ export function startGame(root: HTMLElement): void {
     el.style.left = `${(projected.x * 0.5 + 0.5) * root.clientWidth}px`;
     el.style.top = `${(-projected.y * 0.5 + 0.5) * root.clientHeight}px`;
     floatLayer.appendChild(el);
-    window.setTimeout(() => el.remove(), 800);
+    window.setTimeout(() => el.remove(), kind === "taken" ? 2200 : 800);
   };
 
   const grantKill = (enemyId: string, slot: number): void => {
@@ -883,7 +883,9 @@ export function startGame(root: HTMLElement): void {
     enemy.group.position.x += (dx / dist) * 0.18;
     enemy.group.position.z += (dz / dist) * 0.18;
     if (killed) {
-      grantKill(enemyId, slot);
+      autoAttack = false;
+      clearTarget();
+      window.setTimeout(() => grantKill(enemyId, slot), 2000);
     }
   };
 
@@ -1269,10 +1271,11 @@ export function startGame(root: HTMLElement): void {
         addSkillXp(state, "tank", 3);
         ui.flashDamage();
         enemy.lunge(player.position.x, player.position.z);
-        vfx.splat(player.position.x, player.position.z);
+        const yaw = Math.atan2(player.position.x - enemy.group.position.x, player.position.z - enemy.group.position.z);
+        vfx.claws(player.position.x, player.position.z, yaw);
         vignette.classList.add("visible");
         window.setTimeout(() => vignette.classList.remove("visible"), 180);
-        floatText(String(bump), "damage", player.position.x, player.position.z);
+        floatText(String(bump), "taken", player.position.x, player.position.z);
         if (state.hp <= 0) {
           player.position.set(0, 0, 4);
           player.clearPath();
