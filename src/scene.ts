@@ -17,6 +17,7 @@ import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
+import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
 
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
@@ -39,6 +40,8 @@ type DebugApi = {
   casting: () => number | null;
   clickNode: (id: string) => void;
   logs: () => number;
+  planks: () => number;
+  giveLogs: (count: number) => void;
   givePotion: () => void;
   potions: () => number;
   holdKey: (code: string, down: boolean) => void;
@@ -206,10 +209,16 @@ export function startGame(root: HTMLElement): void {
       node.kind === "campfire" ? 0xff8a3a :
       0x8a5a32;
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.45, node.kind === "tree" ? 2.2 : 0.4, 10),
-      new THREE.MeshStandardMaterial({ color, transparent: true, opacity: node.kind === "tree" ? 0.05 : 0.9 }),
+      node.kind === "workbench"
+        ? new THREE.BoxGeometry(2.4, 1.6, 1.8)
+        : new THREE.CylinderGeometry(0.45, 0.45, node.kind === "tree" ? 2.2 : 0.4, 10),
+      new THREE.MeshStandardMaterial({
+        color,
+        transparent: true,
+        opacity: node.kind === "tree" || node.kind === "workbench" ? 0.02 : 0.9,
+      }),
     );
-    mesh.position.set(node.x, node.kind === "tree" ? 1.1 : 0.3, node.z);
+    mesh.position.set(node.x, node.kind === "tree" ? 1.1 : node.kind === "workbench" ? 0.9 : 0.3, node.z);
     return mesh;
   };
 
@@ -234,32 +243,107 @@ export function startGame(root: HTMLElement): void {
   const craftPanel = document.createElement("div");
   craftPanel.className = "craft-panel hidden";
   craftPanel.innerHTML = `
-    <h2>Workbench</h2>
-    <button data-recipe="plank" type="button">2 Logs → Plank</button>
-    <button data-recipe="shield" type="button">3 Planks → Wooden Shield</button>
-    <button data-recipe="boomerang" type="button">2 Planks + 1 Log → Wooden Boomerang</button>
+    <h2>Workshop</h2>
+    ${RECIPES.map((recipe) => {
+      const mats = recipe.materials.map((mat) => `${mat.count} ${ITEMS[mat.id].name}`).join(" + ");
+      return `<button data-recipe="${recipe.id}" type="button">${recipe.name}<span>${mats} · ${recipe.seconds}s · ${recipe.xp} XP</span></button>`;
+    }).join("")}
+    <div class="craft-queue">Queue empty</div>
+    <button data-cancel="1" type="button">Cancel craft</button>
   `;
   root.appendChild(craftPanel);
+  const craftBar = document.createElement("div");
+  craftBar.className = "craft-bar hidden";
+  craftBar.innerHTML = "<div></div>";
+  root.appendChild(craftBar);
+  const craftQueue: RecipeId[] = [];
+  let craftLeft = 0;
+  let craftTotal = 0;
+  const reserved = (id: ItemId): number => {
+    let total = 0;
+    for (const recipeId of craftQueue) {
+      const recipe = recipeById(recipeId);
+      const need = recipe?.materials.find((mat) => mat.id === id);
+      total += need?.count ?? 0;
+    }
+    return total;
+  };
+  const canQueue = (id: RecipeId): boolean => {
+    const recipe = recipeById(id);
+    if (!recipe || craftQueue.length >= 5) {
+      return false;
+    }
+    return recipe.materials.every((mat) => inventory.count(mat.id) >= reserved(mat.id) + mat.count);
+  };
+  const refreshCraftPanel = (): void => {
+    const queue = craftPanel.querySelector(".craft-queue");
+    if (queue) {
+      queue.textContent = craftQueue.length
+        ? craftQueue.map((id) => recipeById(id)?.name ?? id).join(", ")
+        : "Queue empty";
+    }
+  };
+  const stopCraft = (clearQueue: boolean): void => {
+    craftLeft = 0;
+    craftTotal = 0;
+    if (clearQueue) {
+      craftQueue.length = 0;
+    } else {
+      craftQueue.shift();
+    }
+    player.setCrafting(false);
+    craftBar.classList.add("hidden");
+    refreshCraftPanel();
+  };
+  const beginNextCraft = (): void => {
+    const recipe = recipeById(craftQueue[0] ?? "");
+    if (!recipe) {
+      stopCraft(true);
+      return;
+    }
+    if (!recipe.materials.every((mat) => inventory.count(mat.id) >= mat.count)) {
+      showMessage("Missing materials");
+      stopCraft(true);
+      return;
+    }
+    craftTotal = recipe.seconds;
+    craftLeft = recipe.seconds;
+    player.setCrafting(true);
+    craftBar.classList.remove("hidden");
+    refreshCraftPanel();
+  };
   craftPanel.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest("button");
-    const recipe = button?.dataset.recipe;
-    if (recipe === "plank" && inventory.remove("logs", 2) && inventory.add("plank", 1)) {
-      addSkillXp(state, "artisan", 8);
-    } else if (recipe === "shield" && inventory.remove("plank", 3) && inventory.add("wooden-shield", 1)) {
-      addSkillXp(state, "artisan", 10);
-    } else if (
-      recipe === "boomerang" &&
-      inventory.count("plank") >= 2 &&
-      inventory.count("logs") >= 1 &&
-      inventory.remove("plank", 2) &&
-      inventory.remove("logs", 1) &&
-      inventory.add("wooden-boomerang", 1)
-    ) {
-      addSkillXp(state, "artisan", 12);
-    } else if (recipe) {
-      showMessage("Missing materials");
+    if (!button) {
+      return;
     }
-    renderInventory();
+    if (button.dataset.cancel) {
+      if (craftQueue.length > 0) {
+        stopCraft(false);
+        if (craftQueue.length > 0) {
+          beginNextCraft();
+        }
+      }
+      return;
+    }
+    const recipe = button.dataset.recipe as RecipeId | undefined;
+    if (!recipe) {
+      return;
+    }
+    if (craftQueue.length >= 5) {
+      showMessage("Queue is full");
+      return;
+    }
+    if (!canQueue(recipe)) {
+      showMessage("Missing materials");
+      return;
+    }
+    craftQueue.push(recipe);
+    if (craftQueue.length === 1) {
+      beginNextCraft();
+    } else {
+      refreshCraftPanel();
+    }
   });
   const message = document.createElement("div");
   message.className = "game-message";
@@ -724,6 +808,11 @@ export function startGame(root: HTMLElement): void {
       clearTarget();
       pendingNpc = null;
       dialog.close();
+      if (craftQueue.length > 0) {
+        stopCraft(true);
+        showMessage("Craft cancelled");
+      }
+      craftPanel.classList.add("hidden");
     }
     if ((event.code === "Space" || event.code === "Enter") && dialog.isOpen()) {
       event.preventDefault();
@@ -792,6 +881,10 @@ export function startGame(root: HTMLElement): void {
       activeNode = null;
       pendingNode = null;
       dialog.close();
+      if (craftQueue.length > 0) {
+        stopCraft(true);
+      }
+      craftPanel.classList.add("hidden");
       issueMove(hit.x, hit.z);
     }
   });
@@ -847,6 +940,11 @@ export function startGame(root: HTMLElement): void {
       }
     },
     logs: () => inventory.count("logs"),
+    planks: () => inventory.count("plank"),
+    giveLogs: (count) => {
+      inventory.add("logs", count);
+      renderInventory();
+    },
     givePotion: () => {
       inventory.add("minor-health-potion", 1);
       renderInventory();
@@ -965,6 +1063,9 @@ export function startGame(root: HTMLElement): void {
           state.mp = state.maxMp;
           autoAttack = false;
           activeNode = null;
+          if (craftQueue.length > 0) {
+            stopCraft(true);
+          }
           fishingRig.hide();
           player.setFishing(false);
           biteMark.classList.add("hidden");
@@ -991,6 +1092,38 @@ export function startGame(root: HTMLElement): void {
     if (pendingNode && Math.hypot(player.position.x - pendingNode.x, player.position.z - pendingNode.z) < 2.4 && !player.isPathing()) {
       craftPanel.classList.remove("hidden");
       pendingNode = null;
+    }
+
+    if (craftQueue.length > 0 && craftLeft > 0) {
+      craftLeft -= rawDt;
+      const fill = craftBar.querySelector("div");
+      if (fill instanceof HTMLElement && craftTotal > 0) {
+        fill.style.width = `${Math.max(0, 1 - craftLeft / craftTotal) * 100}%`;
+      }
+      const projected = new THREE.Vector3(player.position.x, 2.3, player.position.z).project(camera);
+      craftBar.style.left = `${(projected.x * 0.5 + 0.5) * root.clientWidth}px`;
+      craftBar.style.top = `${(-projected.y * 0.5 + 0.5) * root.clientHeight}px`;
+      if (Math.floor(time * 4) !== Math.floor((time - rawDt) * 4)) {
+        vfx.sparks(player.position.x + 0.3, player.position.z, 0xd2b48c);
+      }
+      if (craftLeft <= 0) {
+        const recipe = recipeById(craftQueue[0] ?? "");
+        if (recipe && recipe.materials.every((mat) => inventory.count(mat.id) >= mat.count)) {
+          for (const mat of recipe.materials) {
+            inventory.remove(mat.id, mat.count);
+          }
+          inventory.add(recipe.result, 1);
+          addSkillXp(state, "artisan", recipe.xp);
+          renderInventory();
+          showMessage(`Crafted ${recipe.name}`);
+        } else {
+          showMessage("Missing materials");
+        }
+        stopCraft(false);
+        if (craftQueue.length > 0) {
+          beginNextCraft();
+        }
+      }
     }
 
     if (activeNode && !player.isPathing() && Math.hypot(player.position.x - activeNode.x, player.position.z - activeNode.z) < 2.6) {
@@ -1231,6 +1364,10 @@ export function startGame(root: HTMLElement): void {
       activeNode = null;
       pendingNode = null;
       castSlot = null;
+      if (craftQueue.length > 0) {
+        stopCraft(true);
+      }
+      craftPanel.classList.add("hidden");
       fishingRig.hide();
       player.setFishing(false);
       biteMark.classList.add("hidden");

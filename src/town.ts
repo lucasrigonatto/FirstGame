@@ -6,6 +6,7 @@ import {
   makeStripeTexture,
 } from "./textures.ts";
 import { contactDisc } from "./polish.ts";
+import { createNameTag } from "./nametag.ts";
 import {
   GATE_HALF_WIDTH,
   GATE_Z,
@@ -280,6 +281,48 @@ function makeWalls(obstacles: Obstacle[]): THREE.Group {
   return group;
 }
 
+function makeWorkshop(obstacles: Obstacle[]): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(18.6, 0, -7.4);
+  const wood = std(0x8a5a32, 0.78);
+  const plaster = new THREE.MeshStandardMaterial({
+    map: makePlasterTexture("#e7d3ae", "#c4a078"),
+    roughness: 0.84,
+  });
+  group.add(box(6.4, 2.8, 0.28, plaster, 0, 1.4, -2.5));
+  group.add(box(0.28, 2.8, 5.2, plaster, -3.1, 1.4, 0));
+  group.add(box(0.28, 2.8, 5.2, plaster, 3.1, 1.4, 0));
+  const roof = pitchedRoof(7.1, 5.8, 1.8, 0x6d4a32);
+  roof.position.y = 2.8;
+  group.add(roof);
+  group.add(box(0.16, 0.16, 5.9, std(0x6d4a32, 0.6), 0, 4.55, 0));
+  group.add(box(2.4, 0.18, 1.1, wood, 0, 0.95, 0.4));
+  group.add(box(0.12, 0.9, 0.12, wood, -1.0, 0.45, 0.0));
+  group.add(box(0.12, 0.9, 0.12, wood, 1.0, 0.45, 0.0));
+  const saw = box(1.1, 0.06, 0.18, std(0xcfd6dc, 0.35, 0.6), 0.2, 1.12, 0.35);
+  saw.rotation.z = 0.2;
+  group.add(saw);
+  for (let i = 0; i < 4; i += 1) {
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.3, 8), wood);
+    log.rotation.z = Math.PI / 2;
+    log.position.set(-2.1, 0.2 + (i % 2) * 0.28, -1.4 + Math.floor(i / 2) * 0.4);
+    log.castShadow = true;
+    group.add(log);
+  }
+  group.add(box(0.08, 0.7, 0.18, std(0x8d99a6, 0.4, 0.5), -2.9, 1.7, -0.4));
+  group.add(box(0.08, 0.55, 0.18, std(0x8d99a6, 0.4, 0.5), -2.9, 1.6, 0.3));
+  const sign = box(1.8, 0.45, 0.08, std(0xf0c14a), 0, 2.35, 2.55);
+  group.add(sign);
+  const tag = createNameTag("Workshop");
+  tag.position.set(0, 3.3, 2.2);
+  group.add(tag);
+  group.add(contactDisc(3.4));
+  addAabb(obstacles, 18.6, -9.7, 6.2, 0.5);
+  addAabb(obstacles, 15.6, -7.4, 0.5, 5.0);
+  addAabb(obstacles, 21.6, -7.4, 0.5, 5.0);
+  return group;
+}
+
 function makeLantern(x: number, z: number): THREE.Group {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
@@ -339,6 +382,7 @@ export function buildTown(): TownBuild {
   const forge = makeForge();
   group.add(forge.group);
   addAabb(obstacles, 12.4, -7.2, 7.2, 6.2);
+  group.add(makeWorkshop(obstacles));
   const forgeBanner = makeBanner(0x3d5f8a);
   forgeBanner.position.set(12.4, 3.1, -3.9);
   group.add(forgeBanner);

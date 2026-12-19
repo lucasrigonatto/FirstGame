@@ -694,11 +694,48 @@ canvas.cursor-armed {
   font-size: 10px;
 }
 
+.craft-panel {
+  width: 260px;
+}
+
 .craft-panel button {
   display: block;
   width: 100%;
   margin-top: 6px;
   pointer-events: auto;
+  text-align: left;
+}
+
+.craft-panel button span {
+  display: block;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.craft-queue {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.craft-bar {
+  position: absolute;
+  width: 90px;
+  height: 8px;
+  transform: translate(-50%, -100%);
+  background: rgba(32, 24, 16, 0.45);
+  border-radius: 999px;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.craft-bar.hidden {
+  display: none;
+}
+
+.craft-bar > div {
+  height: 100%;
+  width: 0;
+  background: #f0c14a;
 }
 
 .debug-overlay {

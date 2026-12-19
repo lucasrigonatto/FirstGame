@@ -20,6 +20,7 @@ export type PlayerActor = {
   playAttack: () => void;
   face: (x: number, z: number) => void;
   setFishing: (on: boolean) => void;
+  setCrafting: (on: boolean) => void;
   rodTip: (target: THREE.Vector3) => THREE.Vector3;
 };
 
@@ -154,6 +155,7 @@ export function createPlayer(): PlayerActor {
   tip.position.set(0, 0.2, 1.35);
   rod.add(tip);
   let fishing = false;
+  let crafting = false;
 
   let path: PathPoint[] = [];
   const camForward = new THREE.Vector3();
@@ -185,6 +187,9 @@ export function createPlayer(): PlayerActor {
     setFishing: (on) => {
       fishing = on;
       rod.visible = on;
+    },
+    setCrafting: (on) => {
+      crafting = on;
     },
     rodTip: (target) => tip.getWorldPosition(target),
     update: (dt, input, camera, obstacles) => {
@@ -249,6 +254,9 @@ export function createPlayer(): PlayerActor {
       } else if (fishing) {
         rightArm.rotation.x = -0.9;
         rightArm.rotation.z = -0.25;
+      } else if (crafting) {
+        rightArm.rotation.x = -0.4 + Math.sin(performance.now() * 0.02) * 0.7;
+        leftArm.rotation.x = 0.3 + Math.sin(performance.now() * 0.02 + 1) * 0.35;
       } else {
         rightArm.rotation.z *= Math.max(0, 1 - dt * 10);
       }

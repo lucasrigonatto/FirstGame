@@ -4,42 +4,41 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 4 in progress — Parts A-C landed; workshop and equipment panel still open**
+**Phase 4 in progress — Parts A-D landed; equipment panel still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, English only.
 
 ## What was just done
 
-- Part C: fishing spots now show ripples and a jumping fish, a hover tooltip, cast pose, bobber, line, bite mark, and a flying catch.
-- Pond catches Lake Trout. River catches River Salmon. The spot relocates when its yield ends.
-- Fishing needs a fishing rod. Chopping needs an axe. Mining needs a pickaxe. Elder Rowan gives the starter tools, and older saves that already had progress receive them on load so gathering does not soft-lock.
-- Inventory now restores from the local save.
-- Screenshot: `docs/screenshots/phase-4-fishing.png`.
+- Part D: the loose workbench is now a Workshop building beside the forge, with a Workshop sign, open front, bench, saw, log stacks, and wall tools.
+- Clicking the bench paths the hero there and opens the workshop menu.
+- Crafts take time: plank 3s, wooden shield 8s, wooden boomerang 6s. Materials are checked when queued and consumed only when the timer finishes.
+- Queue holds up to 5 crafts. Cancel, Esc, or walking away stops the current craft without spending materials.
+- A progress bar sits over the hero, with a sawing arm motion and wood chips.
 
 ## Part commits
 
 - Phase 3 H `1b76071` cleanup
 - Phase 4 A `b39fa52` visible attacks
 - Phase 4 B `aacf9c6` graphics polish
-- Phase 4 C this commit
+- Phase 4 C `ac14333` fishing
+- Phase 4 D this commit
 
 ## Acceptance notes
 
-- In one browser session the pond produced Lake Trout and the river produced River Salmon. After 16s the pack held 6 trout. After walking to the river, the pack held 8 trout and 3 salmon.
-- The fishing screenshot shows the bobber and the line from the hero to the water.
-- The hero later died to Murklets and respawned in town. Fishing is cancelled on death in this commit; that cleanup was not rechecked after the catch run.
+- In a real browser, two planks were queued. Logs stayed at 6 during the timers, then the pack had 2 logs and 2 planks when both crafts finished.
+- Cancelling a started plank craft left the log count unchanged.
+- The workshop sign and building were visible from the forge spawn.
 
 ## Known bugs / limits
 
-- Tool checks currently look for the item in the pack. Part E will require the matching tool slot.
-- Workshop crafting is still instant until Part D.
-- Equipment panel is not in yet.
+- Equipment panel and paper-doll slots are not in yet. Tools are still checked from the pack.
 - No quests.
 
 ## Questions for Appa
 
-- Please review `docs/screenshots/phase-4-fishing.png`.
-- Does the bite `!` read clearly enough at the default zoom?
+- Please walk to the Workshop and queue two planks.
+- Does the progress bar over the hero read clearly?
 
 ## Notes for Appa
 
