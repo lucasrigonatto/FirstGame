@@ -4,6 +4,15 @@ import { createNameTag } from "./nametag.ts";
 import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
 import { FIELD_OAKS, FIELD_PINES } from "./gathering.ts";
+import {
+  bridgeCenter,
+  distToRiver,
+  fordCenter,
+  makeRiverRibbon,
+  riverObstacles,
+  riverPointAtX,
+  sampleRiver,
+} from "./river.ts";
 
 const fieldMaterials = new Map<string, THREE.MeshStandardMaterial>();
 
@@ -108,7 +117,7 @@ function blocked(x: number, z: number): boolean {
   if (Math.abs(x - 14) < 3 && z > 48 && z < 80) return true;
   if (Math.abs(z) < 3 && x < -32 && x > -70) return true;
   if (Math.abs(x) < 3 && z < -32 && z > -110) return true;
-  if (z > 44.4 && z < 51.6) return true;
+  if (distToRiver(x, z) < 4.4) return true;
   if (Math.hypot(x - 16.5, z - 64) < 6.1) return true;
   if (Math.abs(x) < 36 && Math.abs(z) < 36) return true;
   return false;
@@ -185,71 +194,75 @@ export function buildField(): WorldBuild {
     group.add(mile);
   }
 
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(90, 6.2), riverMat);
-  river.rotation.x = -Math.PI / 2;
-  river.position.set(0, 0.04, 48);
-  group.add(river);
-
-  const ford = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 6.4),
-    new THREE.MeshStandardMaterial({ color: 0xc2b39a, roughness: 0.85 }),
-  );
-  ford.rotation.x = -Math.PI / 2;
-  ford.position.set(0, 0.05, 48);
-  ford.receiveShadow = true;
-  group.add(ford);
-
+  const bankMat = new THREE.MeshStandardMaterial({ color: 0xc2b48a, roughness: 0.92 });
+  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c49a, roughness: 0.95 });
   const foamMat = new THREE.MeshBasicMaterial({
     color: 0xe8f7ff,
     transparent: true,
     opacity: 0.55,
     depthWrite: false,
   });
-  for (const z of [44.85, 51.15]) {
-    const foam = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.38), foamMat);
-    foam.rotation.x = -Math.PI / 2;
-    foam.position.set(0, 0.055, z);
-    group.add(foam);
-  }
-  for (const x of [-2.4, 2.4]) {
+  group.add(makeRiverRibbon(5.05, 0.03, sandMat));
+  group.add(makeRiverRibbon(4.15, 0.036, bankMat));
+  group.add(makeRiverRibbon(3.38, 0.042, foamMat));
+  const river = makeRiverRibbon(3.15, 0.048, riverMat);
+  group.add(river);
+  const fordAt = fordCenter();
+  const ford = new THREE.Mesh(
+    new THREE.PlaneGeometry(5.2, 6.4),
+    new THREE.MeshStandardMaterial({ color: 0xc2b39a, roughness: 0.85 }),
+  );
+  ford.rotation.x = -Math.PI / 2;
+  ford.position.set(fordAt.x, 0.055, fordAt.z);
+  ford.receiveShadow = true;
+  group.add(ford);
+  for (const side of [-2.4, 2.4]) {
     const fordFoam = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 5.6), foamMat);
     fordFoam.rotation.x = -Math.PI / 2;
-    fordFoam.position.set(x, 0.07, 48);
+    fordFoam.position.set(fordAt.x + side, 0.07, fordAt.z);
     group.add(fordFoam);
-  }
-
-  const bankMat = new THREE.MeshStandardMaterial({ color: 0xc2b48a, roughness: 0.92 });
-  const sandMat = new THREE.MeshStandardMaterial({ color: 0xd8c49a, roughness: 0.95 });
-  for (const z of [44.7, 51.3]) {
-    const bank = new THREE.Mesh(new THREE.PlaneGeometry(90, 1.1), bankMat);
-    bank.rotation.x = -Math.PI / 2;
-    bank.position.set(0, 0.045, z);
-    bank.receiveShadow = true;
-    group.add(bank);
-    const sand = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.7), sandMat);
-    sand.rotation.x = -Math.PI / 2;
-    sand.position.set(0, 0.048, z > 48 ? z + 0.7 : z - 0.7);
-    group.add(sand);
   }
   const lilyGeo = new THREE.CircleGeometry(0.28, 8);
   lilyGeo.rotateX(-Math.PI / 2);
   const lilies = new THREE.InstancedMesh(lilyGeo, new THREE.MeshStandardMaterial({ color: 0x3f8f46, roughness: 0.7 }), 24);
   const lilyDummy = new THREE.Object3D();
+  const riverSamples = sampleRiver(24);
   for (let i = 0; i < 24; i += 1) {
-    const side = i % 2 === 0 ? 45.6 : 50.4;
-    lilyDummy.position.set(-30 + i * 2.4, 0.07, side);
+    const sample = riverSamples[i] ?? riverSamples[0];
+    const side = i % 2 === 0 ? 2.2 : -2.2;
+    lilyDummy.position.set((sample?.x ?? 0) + (sample?.nx ?? 0) * side, 0.07, (sample?.z ?? 48) + (sample?.nz ?? 1) * side);
     lilyDummy.rotation.y = i;
     lilyDummy.updateMatrix();
     lilies.setMatrixAt(i, lilyDummy.matrix);
   }
   group.add(lilies);
+  const reedGeo = new THREE.ConeGeometry(0.08, 0.7, 5);
+  const reeds = new THREE.InstancedMesh(reedGeo, new THREE.MeshStandardMaterial({ color: 0x4f7a38, roughness: 0.85 }), 36);
+  const reedDummy = new THREE.Object3D();
+  const reedSamples = sampleRiver(18);
+  for (let i = 0; i < 36; i += 1) {
+    const sample = reedSamples[i % reedSamples.length];
+    const side = i < 18 ? 4.1 : -4.1;
+    reedDummy.position.set((sample?.x ?? 0) + (sample?.nx ?? 0) * side, 0.35, (sample?.z ?? 48) + (sample?.nz ?? 1) * side);
+    reedDummy.rotation.y = i;
+    reedDummy.updateMatrix();
+    reeds.setMatrixAt(i, reedDummy.matrix);
+  }
+  group.add(reeds);
   for (let i = 0; i < 5; i += 1) {
     const step = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0x9a9186, roughness: 0.9 }));
-    step.position.set(-1.4 + i * 0.7, 0.08, 47.2 + (i % 2) * 0.8);
+    step.position.set(fordAt.x - 1.4 + i * 0.7, 0.08, fordAt.z - 0.8 + (i % 2) * 0.8);
     group.add(step);
   }
   const fishShadow = new THREE.MeshStandardMaterial({ color: 0x1d4f66, transparent: true, opacity: 0.45, roughness: 0.4 });
-  for (const [x, z] of [[-14, 47.2], [-7, 48.6], [9, 47.4], [24, 48.2], [16.5, 61.2], [18.8, 65.4]] as Array<[number, number]>) {
+  for (const x of [-14, -7, 9, 24]) {
+    const spot = riverPointAtX(x);
+    const silhouette = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), fishShadow);
+    silhouette.scale.set(1.8, 0.25, 0.7);
+    silhouette.position.set(spot.x + 0.4, 0.06, spot.z + 0.3);
+    group.add(silhouette);
+  }
+  for (const [x, z] of [[16.5, 61.2], [18.8, 65.4]] as Array<[number, number]>) {
     const silhouette = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), fishShadow);
     silhouette.scale.set(1.8, 0.25, 0.7);
     silhouette.position.set(x + 0.4, 0.06, z + 0.3);
@@ -260,22 +273,19 @@ export function buildField(): WorldBuild {
   pondLily.scale.setScalar(0.7);
   group.add(pondLily);
 
-  obstacles.push(
-    { kind: "aabb", minX: -46, maxX: -3.3, minZ: 45.1, maxZ: 50.9 },
-    { kind: "aabb", minX: 3.3, maxX: 11.2, minZ: 45.1, maxZ: 50.9 },
-    { kind: "aabb", minX: 16.8, maxX: 46, minZ: 45.1, maxZ: 50.9 },
-  );
+  obstacles.push(...riverObstacles());
 
+  const bridgeAt = bridgeCenter();
   const bridge = new THREE.Group();
-  bridge.position.set(14, 0, 48);
+  bridge.position.set(bridgeAt.x, 0, bridgeAt.z);
   const stone = new THREE.MeshStandardMaterial({ color: 0xb7aa98, roughness: 0.86 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 8.2), stone);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 10.4), stone);
   deck.position.y = 0.42;
   deck.receiveShadow = true;
   deck.castShadow = true;
   bridge.add(deck);
   for (const x of [-2.5, 2.5]) {
-    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 8.2), stone);
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 10.4), stone);
     parapet.position.set(x, 0.85, 0);
     parapet.castShadow = true;
     bridge.add(parapet);
@@ -452,7 +462,7 @@ export function buildField(): WorldBuild {
     update: (time) => {
       riverMat.uniforms.uTime.value = time;
       pondMat.uniforms.uTime.value = time;
-      river.position.y = 0.04 + Math.sin(time * 1.4) * 0.012;
+      river.position.y = Math.sin(time * 1.4) * 0.012;
       for (const pine of pines) {
         const foliage = pine.userData.foliage as THREE.Group;
         foliage.rotation.z = Math.sin(time * 1.3 + (pine.userData.phase as number)) * 0.045;

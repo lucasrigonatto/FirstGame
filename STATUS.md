@@ -4,44 +4,46 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 7 in progress — Part A town performance done**
+**Phase 7 in progress — Parts A and B done**
 
 No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Part A: shared town materials, instanced lanterns, fences, chimneys, stall posts, and stall goods, merged static town meshes, and dropped shadows on tiny props.
-- Same plaza camera as Phase 6 (`?debug=1&spawn=town`, hero at 0, 4).
+- Part A `6b3e177`: town plaza draws 861 -> 333, FPS 102 -> 148 at `?debug=1&spawn=town`.
+- Part B: the south river is a curved spline ribbon. Banks, foam, lilies, and reeds follow the curve. The ford stays at the south road. The bridge crosses the bend. Four river fishing spots sit in the curved water. Pathfinding and the minimap were rebuilt.
 
 ## Part commits
 
-- Phase 7 A this commit
+- Phase 7 A `6b3e177`
+- Phase 7 B this commit
 
 ## Performance
 
-- Before this part, town plaza: FPS 102, draws 861, path 0.0ms.
-- After this part, town plaza: FPS 148, draws 333, path 0.0ms.
-- Target was draws under 450 and FPS at least 120. Both met on this machine.
-- Screenshot: `docs/screenshots/phase-7-plaza.png`, compared with `docs/screenshots/phase-6-plaza.png`.
+- Town plaza after Part A: FPS 148, draws 333.
+- Riverbend sample after Part B: FPS 78, draws 367, path 0.0ms at the bridge spawn. The walk from town to the far bank reported path 2.7ms.
 
 ## Acceptance notes
 
-- Plaza still shows houses, stalls, fountain, lanterns, NPCs, and the yellow route line.
-- Lantern point lights were kept on every post.
+- Walked town plaza -> bridge approach -> far bank at 13.9, 57.9. Yellow route line drew.
+- Equipped the fishing rod and fished `river-spot-3` in the curved section near the bend.
+- `treesInWater` returned 0 after moving one pine off the new channel.
+- Screenshot: `docs/screenshots/phase-7-riverbend.png`.
 
 ## Not verified in a real browser
 
-- Parts B through H are not started.
+- Parts C through H are not started.
+- River fishing was started; a full catch-and-cook cycle was not repeated this part.
 
 ## Known bugs / limits
 
 - A low-level hero can die quickly inside the wolf pack.
-- The river mesh is still a straight channel.
+- River banks are a little angular at the tightest bend.
 - No quests.
 
 ## Questions for Appa
 
-- None yet for Part A.
+- None yet for Part B.
 
 ## Notes for Appa
 

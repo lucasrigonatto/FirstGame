@@ -1,3 +1,5 @@
+import { riverPointAtX, sampleRiver } from "./river.ts";
+
 export type NodeKind = "tree" | "fish-pond" | "fish-river" | "vein" | "campfire" | "workbench";
 
 export type GatherNode = {
@@ -12,7 +14,7 @@ export type GatherNode = {
 
 export const FIELD_PINES: Array<[number, number]> = [
   [-18, 30], [-22, 36], [-16, 40], [-26, 58], [-20, 70], [-12, 78],
-  [22, 32], [26, 38], [20, 54], [28, 60], [24, 74], [10, 82],
+  [22, 32], [26, 38], [30, 66], [28, 60], [24, 74], [10, 82],
   [-8, 86], [32, 40], [-32, 38], [6, 28], [-7, 27],
 ];
 
@@ -34,12 +36,14 @@ export function relocateFishSpot(node: GatherNode, nodes: GatherNode[]): void {
       x = 16.5 + Math.cos(angle) * radius;
       z = 64 + Math.sin(angle) * radius;
     } else {
-      const side = Math.random() < 0.5 ? -1 : 1;
-      x = side * (5 + Math.random() * 22);
-      if (Math.abs(x - 14) < 4) {
-        x += side * 6;
+      const samples = sampleRiver(40);
+      const sample = samples[2 + Math.floor(Math.random() * (samples.length - 4))] ?? riverPointAtX(0);
+      if (Math.abs(sample.x) < 4 || Math.abs(sample.x - 14) < 4) {
+        continue;
       }
-      z = 46.2 + Math.random() * 3.4;
+      const side = Math.random() < 0.5 ? -1 : 1;
+      x = sample.x + sample.nx * side * 1.1;
+      z = sample.z + sample.nz * side * 1.1;
     }
     const clash = nodes.some((other) => other.id !== node.id && (other.kind === "fish-pond" || other.kind === "fish-river") && Math.hypot(other.x - x, other.z - z) < 2.2);
     if (!clash) {
@@ -84,10 +88,18 @@ export function createNodes(): GatherNode[] {
     ...veins,
     { id: "pond-spot-0", kind: "fish-pond", name: "Fishing spot", x: 16.5, z: 61.2, yieldLeft: rollYield(), respawnAt: 0 },
     { id: "pond-spot-1", kind: "fish-pond", name: "Fishing spot", x: 18.8, z: 65.4, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot-0", kind: "fish-river", name: "Fishing spot", x: -14, z: 47.2, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot-1", kind: "fish-river", name: "Fishing spot", x: -7, z: 48.6, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot-2", kind: "fish-river", name: "Fishing spot", x: 9, z: 47.4, yieldLeft: rollYield(), respawnAt: 0 },
-    { id: "river-spot-3", kind: "fish-river", name: "Fishing spot", x: 24, z: 48.2, yieldLeft: rollYield(), respawnAt: 0 },
+    ...[-14, -7, 9, 24].map((x, index) => {
+      const spot = riverPointAtX(x);
+      return {
+        id: `river-spot-${index}`,
+        kind: "fish-river" as const,
+        name: "Fishing spot",
+        x: spot.x,
+        z: spot.z,
+        yieldLeft: rollYield(),
+        respawnAt: 0,
+      };
+    }),
     { id: "campfire", kind: "campfire", name: "Campfire", x: -8.5, z: -4.5, yieldLeft: 999, respawnAt: 0 },
     { id: "workbench", kind: "workbench", name: "Workshop", x: 18.6, z: -6.6, yieldLeft: 999, respawnAt: 0 },
   ];

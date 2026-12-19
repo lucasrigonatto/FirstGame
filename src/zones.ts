@@ -30,7 +30,7 @@ export function zoneAt(x: number, z: number): ZoneId {
   if (x > 48 && z > 28) {
     return "east-forest";
   }
-  if (z > 78) {
+  if (z > 40 && z < 78 && x > 6 && x < 40) {
     return "riverbend";
   }
   if (Math.abs(x) < 34 && z > -34 && z < 34) {

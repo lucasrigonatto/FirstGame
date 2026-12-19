@@ -1,5 +1,6 @@
 import { TOWN_NPCS } from "./npc.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
+import { sampleRiver } from "./river.ts";
 import { SKILL_DEFS, xpProgress, type GameState } from "./game-state.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
@@ -138,8 +139,19 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.strokeStyle = "#d9c7a4";
     ctx.lineWidth = 2;
     ctx.strokeRect(toX(-TOWN_HALF), toY(-TOWN_HALF), toX(TOWN_HALF) - toX(-TOWN_HALF), toY(GATE_Z) - toY(-TOWN_HALF));
-    ctx.fillStyle = "#3aa0d0";
-    ctx.fillRect(toX(-170), toY(45.1), toX(170) - toX(-170), Math.max(2, toY(50.9) - toY(45.1)));
+    ctx.strokeStyle = "#3aa0d0";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    sampleRiver(36).forEach((sample, index) => {
+      const px = toX(sample.x);
+      const py = toY(sample.z);
+      if (index === 0) {
+        ctx.moveTo(px, py);
+      } else {
+        ctx.lineTo(px, py);
+      }
+    });
+    ctx.stroke();
     ctx.beginPath();
     ctx.fillStyle = "#3d9fd4";
     ctx.arc(toX(16.5), toY(64), 4, 0, Math.PI * 2);

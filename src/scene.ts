@@ -22,6 +22,7 @@ import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
+import { distToRiver } from "./river.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
 import { equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
@@ -1368,7 +1369,7 @@ export function startGame(root: HTMLElement): void {
         node.yieldLeft = value;
       }
     },
-    treesInWater: () => nodes.filter((node) => node.kind === "tree" && ((node.z > 44.4 && node.z < 51.6) || Math.hypot(node.x - 16.5, node.z - 64) < 6.1)).length,
+    treesInWater: () => nodes.filter((node) => node.kind === "tree" && (distToRiver(node.x, node.z) < 4.2 || Math.hypot(node.x - 16.5, node.z - 64) < 6.1)).length,
     fishing: () => fishingRig.active(),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
