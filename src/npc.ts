@@ -3,7 +3,7 @@ import { createNameTag } from "./nametag.ts";
 import { contactDisc } from "./polish.ts";
 import type { Obstacle } from "./world.ts";
 
-export type NpcRole = "elder" | "innkeeper" | "smith" | "merchant" | "guard";
+export type NpcRole = "elder" | "innkeeper" | "smith" | "merchant" | "guard" | "baker" | "stable" | "chapel" | "child";
 
 export type NpcDef = {
   name: string;
@@ -13,6 +13,7 @@ export type NpcDef = {
   tunic: number;
   role: NpcRole;
   quest?: boolean;
+  patrol?: Array<[number, number]>;
 };
 
 export type NpcActor = {
@@ -164,6 +165,22 @@ export function createNpc(def: NpcDef): NpcActor {
       }
     },
     update: (time: number) => {
+      if (def.patrol && def.patrol.length > 1) {
+        const span = def.patrol.length;
+        const travel = (time * 0.18) % span;
+        const index = Math.floor(travel);
+        const next = (index + 1) % span;
+        const t = travel - index;
+        const from = def.patrol[index] ?? def.patrol[0];
+        const to = def.patrol[next] ?? def.patrol[0];
+        if (from && to) {
+          group.position.x = from[0] + (to[0] - from[0]) * t;
+          group.position.z = from[1] + (to[1] - from[1]) * t;
+          group.rotation.y = Math.atan2(to[0] - from[0], to[1] - from[1]);
+        }
+        visual.position.y = Math.abs(Math.sin(time * 8)) * 0.06;
+        return;
+      }
       visual.position.y = Math.sin(time * 2.1 + def.x) * 0.025;
       visual.rotation.z = Math.sin(time * 1.3 + def.z) * 0.03;
       lookTimer -= 0.016;
@@ -176,7 +193,10 @@ export function createNpc(def: NpcDef): NpcActor {
   };
 }
 
-export function npcObstacle(def: NpcDef): Obstacle {
+export function npcObstacle(def: NpcDef): Obstacle | null {
+  if (def.role === "child") {
+    return null;
+  }
   return { kind: "circle", x: def.x, z: def.z, r: 0.55 };
 }
 
@@ -186,5 +206,24 @@ export const TOWN_NPCS: NpcDef[] = [
   { name: "Torren", x: 10.6, z: -4.8, yaw: -0.7, tunic: 0x8a4b2a, role: "smith", quest: true },
   { name: "Lila", x: -4.6, z: -11.4, yaw: 0.2, tunic: 0x2f8f8a, role: "merchant" },
   { name: "Pim", x: 4.8, z: -11.6, yaw: -0.15, tunic: 0xd0892a, role: "merchant" },
-  { name: "Guard Bren", x: 2.8, z: 19.4, yaw: Math.PI, tunic: 0x3d5f8a, role: "guard" },
+  { name: "Guard Bren", x: 2.8, z: 31.2, yaw: Math.PI, tunic: 0x3d5f8a, role: "guard" },
+  { name: "Baker Sefa", x: -20.5, z: 8.2, yaw: 0.4, tunic: 0xe8d7b0, role: "baker" },
+  { name: "Stable Hand Oren", x: 24.2, z: -16.4, yaw: -0.5, tunic: 0x6d4a2c, role: "stable" },
+  { name: "Keeper Hilda", x: 0.8, z: -24.2, yaw: Math.PI, tunic: 0xd9d2c5, role: "chapel" },
+  {
+    name: "Pip",
+    x: 3.2,
+    z: 3.4,
+    yaw: 0,
+    tunic: 0xf0c14a,
+    role: "child",
+    patrol: [
+      [3.2, 3.4],
+      [4.6, 0.2],
+      [2.4, -3.2],
+      [-2.8, -2.6],
+      [-3.6, 1.8],
+      [0.4, 4.2],
+    ],
+  },
 ];

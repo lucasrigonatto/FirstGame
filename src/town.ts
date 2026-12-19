@@ -437,7 +437,10 @@ export function buildTown(): TownBuild {
   const npcs = TOWN_NPCS.map((def) => {
     const npc = createNpc(def);
     group.add(npc.group);
-    obstacles.push(npcObstacle(def));
+    const block = npcObstacle(def);
+    if (block) {
+      obstacles.push(block);
+    }
     updaters.push((time) => npc.update(time));
     return npc;
   });
@@ -468,6 +471,79 @@ export function buildTown(): TownBuild {
   addAabb(obstacles, -2.4, -8.4, 1.5, 1.5);
   group.add(makeLantern(-3.2, 14));
   group.add(makeLantern(3.2, 14));
+
+  const street = (x: number, z: number, w: number, d: number): void => {
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, d),
+      new THREE.MeshStandardMaterial({ map: makeCobbleTexture(), roughness: 0.92 }),
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.set(x, 0.028, z);
+    road.receiveShadow = true;
+    group.add(road);
+  };
+  street(0, 16, 5.2, 34);
+  street(0, -8, 5.2, 28);
+  street(-12, 2, 28, 4.4);
+  street(12, 2, 28, 4.4);
+
+  const houses: Array<[number, number, number, number, number]> = [
+    [-23, 12, 6.2, 5.4, 0xb5523a],
+    [23, 10, 6.4, 5.2, 0x3d6f9a],
+    [-22, -16, 6.0, 5.6, 0x6d8a45],
+    [10, -24, 6.2, 5.2, 0x8a5a32],
+    [-22, 22, 5.8, 5.2, 0xc4a46a],
+    [22, -8, 6.0, 5.4, 0x6a7380],
+  ];
+  for (const [x, z, w, d, roof] of houses) {
+    group.add(makeBuilding(x, z, w, d, 3.1, 0xffffff, roof));
+    addAabb(obstacles, x, z, w, d);
+    group.add(box(0.45, 1.3, 0.45, std(0x8d8680), x + w * 0.28, 4.3, z - 0.4));
+    street(x, z + d / 2 + 1.3, 2.4, 2.6);
+  }
+
+  const chapel = makeBuilding(0, -26.5, 8.4, 6.2, 3.8, 0xf4efe4, 0x6d675c);
+  group.add(chapel);
+  addAabb(obstacles, 0, -26.5, 8.4, 6.2);
+  street(0, -21.5, 3.2, 6);
+
+  for (let i = 0; i < 6; i += 1) {
+    group.add(box(0.12, 1.0, 0.12, wood, 20.5, 0.5, -20 + i * 1.1));
+  }
+  group.add(box(0.12, 0.12, 5.6, wood, 20.5, 0.8, -17.2));
+  group.add(box(1.4, 0.5, 0.8, std(0xd8c07a), 26.2, 0.28, -18.4));
+  addAabb(obstacles, 26.2, -18.4, 1.6, 1.0);
+
+  group.add(makeStall(-11.5, -18.5, "#c47a2a", "#f4e3c1"));
+  group.add(makeStall(11.8, -18.8, "#3d7a4a", "#f4e3c1"));
+  addAabb(obstacles, -11.5, -18.5, 3.4, 1.6);
+  addAabb(obstacles, 11.8, -18.8, 3.4, 1.6);
+
+  group.add(box(1.6, 1.5, 0.12, wood, 4.6, 0.9, 6.4));
+  group.add(box(1.3, 0.9, 0.04, std(0xf4efe4), 4.6, 1.05, 6.48));
+  addAabb(obstacles, 4.6, 6.4, 1.6, 0.4);
+
+  for (const z of [8, 14, 20, 26]) {
+    group.add(makeLantern(-3.4, z));
+    group.add(makeLantern(3.4, z));
+  }
+  flowerBox(-6.5, 7.2);
+  flowerBox(6.8, 7.4);
+  flowerBox(-18.5, 4.2);
+  group.add(box(2.4, 0.04, 0.04, std(0xf4efe4), -16.5, 1.7, 14.5));
+  group.add(box(0.5, 0.7, 0.04, std(0xd46a8a), -17.1, 1.3, 14.5));
+  group.add(box(0.5, 0.6, 0.04, std(0x6aa0d4), -16.2, 1.35, 14.5));
+  group.add(box(0.8, 0.7, 0.8, wood, -8.4, 0.35, 12.2));
+  group.add(box(0.7, 0.55, 0.7, wood, -7.5, 0.28, 12.6));
+  const cart = new THREE.Group();
+  cart.position.set(7.6, 0, 11.4);
+  cart.add(box(1.8, 0.35, 1.0, wood, 0, 0.55, 0));
+  const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.12, 10), std(0x3a2a1c));
+  wheel.rotation.z = Math.PI / 2;
+  wheel.position.set(-0.7, 0.32, 0.55);
+  cart.add(wheel, wheel.clone());
+  group.add(cart);
+  addAabb(obstacles, 7.6, 11.4, 2.0, 1.2);
 
   return {
     group,

@@ -1,5 +1,5 @@
-export const TOWN_HALF = 22;
-export const GATE_Z = 22;
+export const TOWN_HALF = 34;
+export const GATE_Z = 34;
 export const GATE_HALF_WIDTH = 3.4;
 export const PLAYER_RADIUS = 0.42;
 export const PLAYER_SPEED = 7.4;

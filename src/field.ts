@@ -61,8 +61,8 @@ function scatter(
 }
 
 function blocked(x: number, z: number): boolean {
-  if (z < 24 && Math.abs(x) < 23) return true;
-  if (Math.abs(x) < 3.2 && z > 20 && z < 74) return true;
+  if (z < 36 && Math.abs(x) < 35) return true;
+  if (Math.abs(x) < 3.2 && z > 32 && z < 74) return true;
   if (z > 44.4 && z < 51.6) return true;
   if (Math.hypot(x - 16.5, z - 64) < 6.1) return true;
   return false;

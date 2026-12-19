@@ -87,6 +87,42 @@ export const DIALOGS: Record<string, DialogScript> = {
       "Murklets bite if you stand still.",
     ],
   },
+  "baker-sefa": {
+    id: "baker-sefa",
+    name: "Baker Sefa",
+    lines: [
+      "Warm bread, if the oven holds.",
+      "The plaza smells better when the morning loaves come out.",
+    ],
+    repeat: ["The oven is still hot.", "Come back when the next tray is ready."],
+  },
+  "stable-hand-oren": {
+    id: "stable-hand-oren",
+    name: "Stable Hand Oren",
+    lines: [
+      "Hay is dry and the fence is mended.",
+      "If you need a quiet corner, the stable stays open.",
+    ],
+    repeat: ["The horses are settled.", "Mind the hay cart."],
+  },
+  "keeper-hilda": {
+    id: "keeper-hilda",
+    name: "Keeper Hilda",
+    lines: [
+      "The hall is open to anyone who walks in quietly.",
+      "Light the candles if the road has been long.",
+    ],
+    repeat: ["The hall stays quiet.", "Rest a moment before the gate."],
+  },
+  pip: {
+    id: "pip",
+    name: "Pip",
+    lines: [
+      "I can run the plaza faster than anyone.",
+      "The fountain is the best place to stop.",
+    ],
+    repeat: ["Watch me turn the corner.", "Do not tell Rowan I skipped the well."],
+  },
 };
 
 export type DialogHandle = {

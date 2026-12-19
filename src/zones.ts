@@ -33,7 +33,7 @@ export function zoneAt(x: number, z: number): ZoneId {
   if (z > 78) {
     return "riverbend";
   }
-  if (Math.abs(x) < 22 && z > -22 && z < 22) {
+  if (Math.abs(x) < 34 && z > -34 && z < 34) {
     return "havenbrook";
   }
   return "south-fields";
