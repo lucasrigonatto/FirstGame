@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { createNpc, npcObstacle, TOWN_NPCS } from "./npc.ts";
 import {
   makeCobbleTexture,
@@ -17,8 +18,18 @@ import {
   type TownBuild,
 } from "./world.ts";
 
+const materialCache = new Map<string, THREE.MeshStandardMaterial>();
+const unitBox = new THREE.BoxGeometry(1, 1, 1);
+
 function std(color: number, roughness = 0.7, metalness = 0.04): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const key = `${color}:${roughness}:${metalness}`;
+  const cached = materialCache.get(key);
+  if (cached) {
+    return cached;
+  }
+  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  materialCache.set(key, material);
+  return material;
 }
 
 function box(
@@ -30,8 +41,28 @@ function box(
   y: number,
   z: number,
 ): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  const mesh = new THREE.Mesh(unitBox, material);
+  mesh.scale.set(w, h, d);
   mesh.position.set(x, y, z);
+  mesh.castShadow = w * h * d > 0.2;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function instanceBoxes(
+  material: THREE.Material,
+  items: Array<[number, number, number, number, number, number]>,
+): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(unitBox, material, items.length);
+  const dummy = new THREE.Object3D();
+  items.forEach((item, index) => {
+    dummy.position.set(item[0], item[1], item[2]);
+    dummy.scale.set(item[3], item[4], item[5]);
+    dummy.rotation.set(0, 0, 0);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index, dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -75,6 +106,39 @@ function addAabb(
   });
 }
 
+let sharedPlaster: THREE.CanvasTexture | null = null;
+let sharedWindow: THREE.MeshStandardMaterial | null = null;
+const plasterByColor = new Map<number, THREE.MeshStandardMaterial>();
+
+function plasterMaterial(color: number): THREE.MeshStandardMaterial {
+  const cached = plasterByColor.get(color);
+  if (cached) {
+    return cached;
+  }
+  if (!sharedPlaster) {
+    sharedPlaster = makePlasterTexture("#f0dcb8", "#c9a57a");
+  }
+  const material = new THREE.MeshStandardMaterial({
+    map: sharedPlaster,
+    color,
+    roughness: 0.82,
+  });
+  plasterByColor.set(color, material);
+  return material;
+}
+
+function windowMaterial(): THREE.MeshStandardMaterial {
+  if (!sharedWindow) {
+    sharedWindow = new THREE.MeshStandardMaterial({
+      color: 0xffd7a0,
+      emissive: 0xffb15a,
+      emissiveIntensity: 0.85,
+      roughness: 0.35,
+    });
+  }
+  return sharedWindow;
+}
+
 function makeBuilding(
   x: number,
   z: number,
@@ -86,24 +150,13 @@ function makeBuilding(
 ): THREE.Group {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
-  const plaster = new THREE.MeshStandardMaterial({
-    map: makePlasterTexture("#f0dcb8", "#c9a57a"),
-    color: wallColor,
-    roughness: 0.82,
-  });
-  group.add(box(w, wallH, d, plaster, 0, wallH / 2, 0));
+  group.add(box(w, wallH, d, plasterMaterial(wallColor), 0, wallH / 2, 0));
   const roof = pitchedRoof(w + 0.8, d + 0.8, 2.1, roofColor);
   roof.position.y = wallH;
   group.add(roof);
   group.add(box(0.9, 1.6, 0.12, std(0x6a3d24), 0, 0.8, d / 2 + 0.02));
-  const windowMat = new THREE.MeshStandardMaterial({
-    color: 0xffd7a0,
-    emissive: 0xffb15a,
-    emissiveIntensity: 0.85,
-    roughness: 0.35,
-  });
-  group.add(box(0.7, 0.7, 0.08, windowMat, -w * 0.28, 1.7, d / 2 + 0.03));
-  group.add(box(0.7, 0.7, 0.08, windowMat, w * 0.28, 1.7, d / 2 + 0.03));
+  group.add(box(0.7, 0.7, 0.08, windowMaterial(), -w * 0.28, 1.7, d / 2 + 0.03));
+  group.add(box(0.7, 0.7, 0.08, windowMaterial(), w * 0.28, 1.7, d / 2 + 0.03));
   const ridge = box(0.16, 0.16, d + 0.9, std(roofColor, 0.6), 0, wallH + 2.05, 0);
   group.add(ridge);
   group.add(contactDisc(Math.max(w, d) * 0.72, 0.7));
@@ -116,6 +169,7 @@ function makeBanner(color: number): THREE.Mesh {
     new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.7 }),
   );
   banner.castShadow = true;
+  banner.userData.dynamic = true;
   return banner;
 }
 
@@ -129,10 +183,12 @@ function makeStall(
   group.position.set(x, 0, z);
   const wood = std(0x8a5a32);
   group.add(box(3.4, 0.9, 1.6, wood, 0, 0.45, 0));
-  group.add(box(0.12, 2.2, 0.12, wood, -1.5, 1.1, -0.7));
-  group.add(box(0.12, 2.2, 0.12, wood, 1.5, 1.1, -0.7));
-  group.add(box(0.12, 2.2, 0.12, wood, -1.5, 1.1, 0.7));
-  group.add(box(0.12, 2.2, 0.12, wood, 1.5, 1.1, 0.7));
+  group.add(instanceBoxes(wood, [
+    [-1.5, 1.1, -0.7, 0.12, 2.2, 0.12],
+    [1.5, 1.1, -0.7, 0.12, 2.2, 0.12],
+    [-1.5, 1.1, 0.7, 0.12, 2.2, 0.12],
+    [1.5, 1.1, 0.7, 0.12, 2.2, 0.12],
+  ]));
   const awning = new THREE.Mesh(
     new THREE.BoxGeometry(3.8, 0.08, 2.2),
     new THREE.MeshStandardMaterial({
@@ -145,10 +201,20 @@ function makeStall(
   awning.castShadow = true;
   group.add(awning);
   const goods = [0xd94b4b, 0x3f9b4a, 0xe0b13a, 0x6a4ad0, 0xe07a3a, 0x3aa0c8];
+  const goodsMesh = new THREE.InstancedMesh(unitBox, std(0xd9c7a4), goods.length);
+  const goodsDummy = new THREE.Object3D();
   goods.forEach((color, i) => {
-    const item = box(0.32, 0.28 + (i % 3) * 0.08, 0.3, std(color), -1.1 + i * 0.42, 1.08, (i % 2) * 0.25 - 0.1);
-    group.add(item);
+    goodsDummy.position.set(-1.1 + i * 0.42, 1.08, (i % 2) * 0.25 - 0.1);
+    goodsDummy.scale.set(0.32, 0.28 + (i % 3) * 0.08, 0.3);
+    goodsDummy.updateMatrix();
+    goodsMesh.setMatrixAt(i, goodsDummy.matrix);
+    goodsMesh.setColorAt(i, new THREE.Color(color));
   });
+  goodsMesh.instanceMatrix.needsUpdate = true;
+  if (goodsMesh.instanceColor) {
+    goodsMesh.instanceColor.needsUpdate = true;
+  }
+  group.add(goodsMesh);
   group.add(contactDisc(1.8));
   return group;
 }
@@ -178,30 +244,31 @@ function makeFountain(): { group: THREE.Group; update: (time: number) => void } 
   bowl.position.y = 2.05;
   group.add(basin, water, column, bowl);
 
-  const drops: THREE.Mesh[] = [];
-  for (let i = 0; i < 10; i += 1) {
-    const drop = new THREE.Mesh(
-      new THREE.SphereGeometry(0.07, 8, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0xbfe9ff,
-        transparent: true,
-        opacity: 0.8,
-      }),
-    );
-    group.add(drop);
-    drops.push(drop);
-  }
+  const dropMesh = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.07, 8, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xbfe9ff,
+      transparent: true,
+      opacity: 0.8,
+    }),
+    10,
+  );
+  group.add(dropMesh);
+  const dropDummy = new THREE.Object3D();
 
   return {
     group,
     update: (time: number) => {
       water.rotation.y = time * 0.25;
-      drops.forEach((drop, i) => {
+      for (let i = 0; i < 10; i += 1) {
         const t = (time * 0.8 + i * 0.17) % 1;
         const angle = i * 0.9;
-        drop.position.set(Math.cos(angle) * 0.35, 2.15 - t * 1.5, Math.sin(angle) * 0.35);
-        drop.scale.setScalar(1 - t * 0.4);
-      });
+        dropDummy.position.set(Math.cos(angle) * 0.35, 2.15 - t * 1.5, Math.sin(angle) * 0.35);
+        dropDummy.scale.setScalar(1 - t * 0.4);
+        dropDummy.updateMatrix();
+        dropMesh.setMatrixAt(i, dropDummy.matrix);
+      }
+      dropMesh.instanceMatrix.needsUpdate = true;
     },
   };
 }
@@ -225,33 +292,32 @@ function makeForge(): { group: THREE.Group; update: (time: number, dt: number) =
   group.add(glow);
   group.add(box(1.1, 0.45, 0.5, std(0x4a4a4e, 0.4, 0.5), -1.4, 0.55, 1.7));
 
-  const smoke: THREE.Mesh[] = [];
-  for (let i = 0; i < 14; i += 1) {
-    const puff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.34, 8, 8),
-      new THREE.MeshStandardMaterial({
-        color: 0xd9d3cc,
-        transparent: true,
-        opacity: 0.55,
-        depthWrite: false,
-      }),
-    );
-    group.add(puff);
-    smoke.push(puff);
-  }
+  const smoke = new THREE.InstancedMesh(
+    new THREE.SphereGeometry(0.34, 8, 8),
+    new THREE.MeshStandardMaterial({
+      color: 0xd9d3cc,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+    }),
+    14,
+  );
+  group.add(smoke);
+  const smokeDummy = new THREE.Object3D();
 
   return {
     group,
     update: (time: number) => {
       glow.scale.setScalar(1 + Math.sin(time * 9) * 0.08);
       fire.intensity = 7 + Math.sin(time * 11) * 1.6;
-      smoke.forEach((puff, i) => {
-        const t = (time * 0.35 + i / smoke.length) % 1;
-        puff.position.set(2.2 + Math.sin(time + i) * 0.15, 5.6 + t * 3.2, -1.6);
-        puff.scale.setScalar(0.7 + t * 1.6);
-        const material = puff.material as THREE.MeshStandardMaterial;
-        material.opacity = 0.62 * (1 - t);
-      });
+      for (let i = 0; i < 14; i += 1) {
+        const t = (time * 0.35 + i / 14) % 1;
+        smokeDummy.position.set(2.2 + Math.sin(time + i) * 0.15, 5.6 + t * 3.2, -1.6);
+        smokeDummy.scale.setScalar(0.7 + t * 1.6);
+        smokeDummy.updateMatrix();
+        smoke.setMatrixAt(i, smokeDummy.matrix);
+      }
+      smoke.instanceMatrix.needsUpdate = true;
     },
   };
 }
@@ -401,23 +467,27 @@ function makeWorkshop(obstacles: Obstacle[]): THREE.Group {
   return group;
 }
 
-function makeLantern(x: number, z: number): THREE.Group {
-  const group = new THREE.Group();
-  group.position.set(x, 0, z);
-  group.add(box(0.12, 2.2, 0.12, std(0x4a3424), 0, 1.1, 0));
-  const lamp = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 10, 10),
-    new THREE.MeshStandardMaterial({
-      color: 0xffe2a1,
-      emissive: 0xffc56a,
-      emissiveIntensity: 1.1,
-    }),
-  );
-  lamp.position.y = 2.25;
-  const light = new THREE.PointLight(0xffc56a, 3.2, 8, 2);
-  light.position.y = 2.25;
-  group.add(lamp, light);
-  return group;
+function addLanterns(group: THREE.Group, spots: Array<[number, number]>): void {
+  const posts = spots.map(([x, z]) => [x, 1.1, z, 0.12, 2.2, 0.12] as [number, number, number, number, number, number]);
+  group.add(instanceBoxes(std(0x4a3424), posts));
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: 0xffe2a1,
+    emissive: 0xffc56a,
+    emissiveIntensity: 1.1,
+  });
+  const lamps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 10), lampMat, spots.length);
+  const dummy = new THREE.Object3D();
+  spots.forEach(([x, z], index) => {
+    dummy.position.set(x, 2.25, z);
+    dummy.scale.setScalar(1);
+    dummy.updateMatrix();
+    lamps.setMatrixAt(index, dummy.matrix);
+    const light = new THREE.PointLight(0xffc56a, 3.2, 8, 2);
+    light.position.set(x, 2.25, z);
+    group.add(light);
+  });
+  lamps.instanceMatrix.needsUpdate = true;
+  group.add(lamps);
 }
 
 export function buildTown(): TownBuild {
@@ -483,9 +553,7 @@ export function buildTown(): TownBuild {
   group.add(forgeDirt);
 
   const wood = std(0x8a5a32);
-  for (let i = 0; i < 5; i += 1) {
-    group.add(box(0.12, 1.1, 0.12, wood, -18.5, 0.55, -2 + i * 1.3));
-  }
+  group.add(instanceBoxes(wood, [0, 1, 2, 3, 4].map((i) => [-18.5, 0.55, -2 + i * 1.3, 0.12, 1.1, 0.12])));
   group.add(box(0.12, 0.12, 5.4, wood, -18.5, 0.85, 0.6));
   group.add(box(0.7, 0.7, 0.7, wood, 8.6, 0.35, -3.2));
   group.add(box(0.55, 0.55, 0.55, wood, 9.4, 0.28, -2.6));
@@ -507,10 +575,9 @@ export function buildTown(): TownBuild {
   obstacles.push({ kind: "circle", x: 0, z: 0, r: 2.55 });
   updaters.push((time) => fountain.update(time));
 
-  group.add(makeLantern(-8, 8));
-  group.add(makeLantern(8, 8));
-  group.add(makeLantern(-8, -2));
-  group.add(makeLantern(8, -2));
+  const lanternSpots: Array<[number, number]> = [
+    [-8, 8], [8, 8], [-8, -2], [8, -2], [-3.2, 14], [3.2, 14],
+  ];
 
   const npcs = TOWN_NPCS.map((def) => {
     const npc = createNpc(def);
@@ -547,14 +614,11 @@ export function buildTown(): TownBuild {
   wellShade.position.set(-2.4, 0.035, -8.4);
   group.add(wellShade);
   addAabb(obstacles, -2.4, -8.4, 1.5, 1.5);
-  group.add(makeLantern(-3.2, 14));
-  group.add(makeLantern(3.2, 14));
 
+  const streetMap = makeCobbleTexture();
+  const streetMat = new THREE.MeshStandardMaterial({ map: streetMap, roughness: 0.92 });
   const street = (x: number, z: number, w: number, d: number): void => {
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, d),
-      new THREE.MeshStandardMaterial({ map: makeCobbleTexture(), roughness: 0.92 }),
-    );
+    const road = new THREE.Mesh(new THREE.PlaneGeometry(w, d), streetMat);
     road.rotation.x = -Math.PI / 2;
     road.position.set(x, 0.028, z);
     road.receiveShadow = true;
@@ -576,18 +640,16 @@ export function buildTown(): TownBuild {
   for (const [x, z, w, d, roof] of houses) {
     group.add(makeBuilding(x, z, w, d, 3.1, 0xffffff, roof));
     addAabb(obstacles, x, z, w, d);
-    group.add(box(0.45, 1.3, 0.45, std(0x8d8680), x + w * 0.28, 4.3, z - 0.4));
     street(x, z + d / 2 + 1.3, 2.4, 2.6);
   }
+  group.add(instanceBoxes(std(0x8d8680), houses.map(([x, z, w, ,]) => [x + w * 0.28, 4.3, z - 0.4, 0.45, 1.3, 0.45])));
 
   const chapel = makeBuilding(0, -26.5, 8.4, 6.2, 3.8, 0xf4efe4, 0x6d675c);
   group.add(chapel);
   addAabb(obstacles, 0, -26.5, 8.4, 6.2);
   street(0, -21.5, 3.2, 6);
 
-  for (let i = 0; i < 6; i += 1) {
-    group.add(box(0.12, 1.0, 0.12, wood, 20.5, 0.5, -20 + i * 1.1));
-  }
+  group.add(instanceBoxes(wood, [0, 1, 2, 3, 4, 5].map((i) => [20.5, 0.5, -20 + i * 1.1, 0.12, 1.0, 0.12])));
   group.add(box(0.12, 0.12, 5.6, wood, 20.5, 0.8, -17.2));
   group.add(box(1.4, 0.5, 0.8, std(0xd8c07a), 26.2, 0.28, -18.4));
   addAabb(obstacles, 26.2, -18.4, 1.6, 1.0);
@@ -602,9 +664,9 @@ export function buildTown(): TownBuild {
   addAabb(obstacles, 4.6, 6.4, 1.6, 0.4);
 
   for (const z of [8, 14, 20, 26]) {
-    group.add(makeLantern(-3.4, z));
-    group.add(makeLantern(3.4, z));
+    lanternSpots.push([-3.4, z], [3.4, z]);
   }
+  addLanterns(group, lanternSpots);
   flowerBox(-6.5, 7.2);
   flowerBox(6.8, 7.4);
   flowerBox(-18.5, 4.2);
@@ -622,6 +684,52 @@ export function buildTown(): TownBuild {
   cart.add(wheel, wheel.clone());
   group.add(cart);
   addAabb(obstacles, 7.6, 11.4, 2.0, 1.2);
+
+  group.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh) {
+      return;
+    }
+    const size = child.scale.x * child.scale.y * child.scale.z;
+    if (size > 0 && size < 2.4) {
+      child.castShadow = false;
+    }
+  });
+
+  const batches = new Map<string, THREE.Mesh[]>();
+  group.updateMatrixWorld(true);
+  group.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.dynamic) {
+      return;
+    }
+    if (Array.isArray(child.material) || child.material.transparent) {
+      return;
+    }
+    const key = `${child.geometry.uuid}:${child.material.uuid}:${child.castShadow ? 1 : 0}`;
+    const list = batches.get(key) ?? [];
+    list.push(child);
+    batches.set(key, list);
+  });
+  for (const list of batches.values()) {
+    if (list.length < 2) {
+      continue;
+    }
+    const baked = list.map((mesh) => {
+      const geometry = mesh.geometry.clone();
+      geometry.applyMatrix4(mesh.matrixWorld);
+      return geometry;
+    });
+    const merged = mergeGeometries(baked, false);
+    if (!merged) {
+      continue;
+    }
+    const mesh = new THREE.Mesh(merged, list[0]?.material);
+    mesh.castShadow = list[0]?.castShadow ?? false;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    for (const old of list) {
+      old.parent?.remove(old);
+    }
+  }
 
   return {
     group,

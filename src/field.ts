@@ -5,8 +5,17 @@ import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
 import { FIELD_OAKS, FIELD_PINES } from "./gathering.ts";
 
+const fieldMaterials = new Map<string, THREE.MeshStandardMaterial>();
+
 function std(color: number, roughness = 0.75): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.03 });
+  const key = `${color}:${roughness}`;
+  const cached = fieldMaterials.get(key);
+  if (cached) {
+    return cached;
+  }
+  const material = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.03 });
+  fieldMaterials.set(key, material);
+  return material;
 }
 
 function makePine(x: number, z: number, scale: number): THREE.Group {
@@ -25,7 +34,7 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   for (let i = 0; i < 4; i += 1) {
     const cone = new THREE.Mesh(new THREE.ConeGeometry(1.45 - i * 0.24, 1.8, 8), std(greens[i % 3] ?? 0x2f7d3a, 0.8));
     cone.position.y = 0.2 + i * 0.95;
-    cone.castShadow = true;
+    cone.castShadow = i === 0;
     foliage.add(cone);
   }
   group.add(foliage);

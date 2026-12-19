@@ -92,7 +92,7 @@ export function createPlayer(): PlayerActor {
     thigh.castShadow = true;
     const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.26), boot);
     shoe.position.set(0, -0.52, 0.04);
-    shoe.castShadow = true;
+    shoe.castShadow = false;
     leg.add(thigh, shoe);
   }
 
@@ -106,7 +106,7 @@ export function createPlayer(): PlayerActor {
 
   const belt = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.32), beltMat);
   belt.position.y = 0.84;
-  belt.castShadow = true;
+  belt.castShadow = false;
 
   const leftArm = new THREE.Group();
   const rightArm = new THREE.Group();

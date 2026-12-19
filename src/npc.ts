@@ -24,12 +24,20 @@ export type NpcActor = {
   setQuestMarker: (visible: boolean) => void;
 };
 
+const npcMaterials = new Map<number, THREE.MeshStandardMaterial>();
+
 function npcMaterial(color: number): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({
+  const cached = npcMaterials.get(color);
+  if (cached) {
+    return cached;
+  }
+  const material = new THREE.MeshStandardMaterial({
     color,
     roughness: 0.62,
     metalness: 0.04,
   });
+  npcMaterials.set(color, material);
+  return material;
 }
 
 function addHat(group: THREE.Group, role: NpcRole, tunic: number): void {
@@ -101,8 +109,8 @@ export function createNpc(def: NpcDef): NpcActor {
   const rightLeg = leftLeg.clone();
   leftLeg.position.set(-0.12, 0.4, 0);
   rightLeg.position.set(0.12, 0.4, 0);
-  leftLeg.castShadow = true;
-  rightLeg.castShadow = true;
+  leftLeg.castShadow = false;
+  rightLeg.castShadow = false;
 
   const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.09, 0.22), boot);
   const rightBoot = leftBoot.clone();
@@ -133,8 +141,8 @@ export function createNpc(def: NpcDef): NpcActor {
   const rightArm = leftArm.clone();
   leftArm.position.set(-0.3, 1.05, 0);
   rightArm.position.set(0.3, 1.05, 0);
-  leftArm.castShadow = true;
-  rightArm.castShadow = true;
+  leftArm.castShadow = false;
+  rightArm.castShadow = false;
 
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), skin);
   head.position.y = 1.54;

@@ -19,15 +19,23 @@ function discTexture(inner: number): THREE.CanvasTexture {
   return texture;
 }
 
+const discCache = new Map<string, { geometry: THREE.CircleGeometry; material: THREE.MeshBasicMaterial }>();
+
 export function contactDisc(radius: number, strength = 0.42): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 20),
-    new THREE.MeshBasicMaterial({
-      map: discTexture(strength),
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
+  const key = `${radius.toFixed(2)}:${strength.toFixed(2)}`;
+  let cached = discCache.get(key);
+  if (!cached) {
+    cached = {
+      geometry: new THREE.CircleGeometry(radius, 20),
+      material: new THREE.MeshBasicMaterial({
+        map: discTexture(strength),
+        transparent: true,
+        depthWrite: false,
+      }),
+    };
+    discCache.set(key, cached);
+  }
+  const mesh = new THREE.Mesh(cached.geometry, cached.material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = 0.035;
   mesh.renderOrder = 1;
