@@ -290,12 +290,8 @@ export function startGame(root: HTMLElement): void {
   craftPanel.className = "craft-panel hidden";
   craftPanel.innerHTML = `
     <h2>Workshop</h2>
-    ${RECIPES.map((recipe) => {
-      const mats = recipe.materials.map((mat) => `${mat.count} ${ITEMS[mat.id].name}`).join(" + ");
-      return `<button data-recipe="${recipe.id}" type="button">${recipe.name}<span>${mats} · ${recipe.seconds}s · ${recipe.xp} XP</span></button>`;
-    }).join("")}
+    <div class="craft-recipes"></div>
     <div class="craft-queue">Queue empty</div>
-    <button data-cancel="1" type="button">Cancel craft</button>
   `;
   root.appendChild(craftPanel);
   const craftBar = document.createElement("div");
@@ -322,10 +318,30 @@ export function startGame(root: HTMLElement): void {
     return recipe.materials.every((mat) => inventory.count(mat.id) >= reserved(mat.id) + mat.count);
   };
   const refreshCraftPanel = (): void => {
+    const recipes = craftPanel.querySelector(".craft-recipes");
+    if (recipes) {
+      recipes.innerHTML = RECIPES.map((recipe) => {
+        const mats = recipe.materials
+          .map((mat) => {
+            const owned = inventory.count(mat.id);
+            const ok = owned >= reserved(mat.id) + mat.count;
+            return `<span class="${ok ? "mat-ok" : "mat-bad"}">${ITEMS[mat.id].name} ${owned}/${mat.count}</span>`;
+          })
+          .join(" · ");
+        return `<div class="craft-recipe">${iconImg(recipe.result, 28)}<button data-recipe="${recipe.id}" type="button">${recipe.name}<span>${mats} · ${recipe.seconds}s</span></button><button data-craft5="${recipe.id}" type="button">x5</button></div>`;
+      }).join("");
+    }
     const queue = craftPanel.querySelector(".craft-queue");
     if (queue) {
-      queue.textContent = craftQueue.length
-        ? craftQueue.map((id) => recipeById(id)?.name ?? id).join(", ")
+      queue.innerHTML = craftQueue.length
+        ? craftQueue
+            .map((id, index) => {
+              const recipe = recipeById(id);
+              const left = index === 0 ? Math.max(0, craftLeft).toFixed(1) : (recipe?.seconds ?? 0).toFixed(1);
+              const progress = index === 0 && craftTotal > 0 ? Math.max(0, 1 - craftLeft / craftTotal) : 0;
+              return `<div class="craft-slot">${recipe ? iconImg(recipe.result, 24) : ""}<span>${recipe?.name ?? id}<small>${left}s</small></span><i style="width:${progress * 100}%"></i><button data-cancel="${index}" type="button">x</button></div>`;
+            })
+            .join("")
         : "Queue empty";
     }
   };
@@ -364,28 +380,39 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     if (button.dataset.cancel) {
-      if (craftQueue.length > 0) {
+      const index = Number(button.dataset.cancel);
+      if (index === 0 && craftQueue.length > 0) {
         stopCraft(false);
         if (craftQueue.length > 0) {
           beginNextCraft();
         }
+      } else if (index > 0) {
+        craftQueue.splice(index, 1);
+        refreshCraftPanel();
       }
       return;
     }
-    const recipe = button.dataset.recipe as RecipeId | undefined;
+    const recipe = (button.dataset.recipe ?? button.dataset.craft5) as RecipeId | undefined;
     if (!recipe) {
       return;
     }
-    if (craftQueue.length >= 5) {
-      showMessage("Queue is full");
-      return;
+    const times = button.dataset.craft5 ? 5 : 1;
+    let queued = 0;
+    for (let i = 0; i < times; i += 1) {
+      if (craftQueue.length >= 5) {
+        showMessage("Queue is full");
+        break;
+      }
+      if (!canQueue(recipe)) {
+        if (queued === 0) {
+          showMessage("Missing materials");
+        }
+        break;
+      }
+      craftQueue.push(recipe);
+      queued += 1;
     }
-    if (!canQueue(recipe)) {
-      showMessage("Missing materials");
-      return;
-    }
-    craftQueue.push(recipe);
-    if (craftQueue.length === 1) {
+    if (queued > 0 && craftLeft <= 0) {
       beginNextCraft();
     } else {
       refreshCraftPanel();
@@ -1371,6 +1398,8 @@ export function startGame(root: HTMLElement): void {
 
     if (pendingNode && Math.hypot(player.position.x - pendingNode.x, player.position.z - pendingNode.z) < 2.4 && !player.isPathing()) {
       craftPanel.classList.remove("hidden");
+      invPanel.classList.remove("hidden");
+      refreshCraftPanel();
       pendingNode = null;
     }
 
@@ -1385,6 +1414,7 @@ export function startGame(root: HTMLElement): void {
       craftBar.style.top = `${(-projected.y * 0.5 + 0.5) * root.clientHeight}px`;
       if (Math.floor(time * 4) !== Math.floor((time - rawDt) * 4)) {
         vfx.sparks(player.position.x + 0.3, player.position.z, 0xd2b48c);
+        refreshCraftPanel();
       }
       if (craftLeft <= 0) {
         const recipe = recipeById(craftQueue[0] ?? "");
@@ -1395,7 +1425,9 @@ export function startGame(root: HTMLElement): void {
           inventory.add(recipe.result, 1);
           addSkillXp(state, "artisan", recipe.xp);
           renderInventory();
-          showMessage(`Crafted ${recipe.name}`);
+          showMessage(`+1 ${recipe.name}`);
+          craftPanel.classList.add("flash");
+          window.setTimeout(() => craftPanel.classList.remove("flash"), 280);
         } else {
           showMessage("Missing materials");
         }

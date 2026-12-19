@@ -736,7 +736,53 @@ canvas.cursor-armed {
 }
 
 .craft-panel {
-  width: 260px;
+  left: 16px;
+  right: auto;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  width: 280px;
+}
+
+.craft-panel.flash {
+  box-shadow: 0 0 0 3px #f0c14a;
+}
+
+.craft-recipe {
+  display: grid;
+  grid-template-columns: 32px 1fr 42px;
+  gap: 4px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.craft-recipe button {
+  margin-top: 0;
+}
+
+.mat-ok { color: #1f7a3a; }
+.mat-bad { color: #b4232c; }
+
+.craft-slot {
+  display: grid;
+  grid-template-columns: 28px 1fr 24px;
+  gap: 4px;
+  align-items: center;
+  margin-top: 4px;
+  position: relative;
+}
+
+.craft-slot i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #f0c14a;
+}
+
+.craft-slot small {
+  display: block;
+  font-weight: 600;
 }
 
 .craft-panel button {

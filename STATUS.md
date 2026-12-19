@@ -4,15 +4,16 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 5 in progress — Parts A-G landed; Parts H-I still open**
+**Phase 5 in progress — Parts A-H landed; Part I still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no new monsters, no map expansion.
 
 ## What was just done
 
-- Part G: trees no longer stand in the river, pond, path, or town.
-- A chopped-out pine falls and leaves a stump for 30s, then regrows.
-- The mining cliff moved to the west side. The old east cliff is gone.
+- Part H: workshop docks on the left and opens the inventory beside it.
+- Queue shows up to 5 icon slots, time left, progress, and a cancel button.
+- Craft x5 queues as many as materials allow. Completion shows `+1` and a flash.
+- Material counts turn green or red.
 
 ## Part commits
 
@@ -22,24 +23,23 @@ Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no n
 - Phase 5 D `fe01b6f` tooltips
 - Phase 5 E `94417be` graphics
 - Phase 5 F `4779d2c` fishing
-- Phase 5 G this commit
+- Phase 5 G `dadcc22` trees and cliff
+- Phase 5 H this commit
 
 ## Acceptance notes
 
-- `treesInWater` returned 0. River screenshots showed open water.
-- West cliff screenshot showed veins on the cliff face at spawn `-38.5, 62`.
-- East cliff coordinates `40, 62` were open grass.
-- After chopping one pine, a stump was visible beside the hero. Tree yield was set to 1 for that check.
-- The 30s regrow was not watched to completion.
+- Workshop and inventory were open together.
+- Craft x5 queued 3 planks from the logs on hand.
+- Completion toast read `+1 Plank` and planks rose to 3.
 
 ## Known bugs / limits
 
-- Workshop and equipment panels are still the Phase 4 layout until Parts H and I.
+- Equipment panel is still the Phase 4 list until Part I.
 - No quests.
 
 ## Questions for Appa
 
-- Please mine a vein on the west cliff and chop one pine. Does the stump stay until the tree returns?
+- Please open the workshop and queue a plank. Can you see the inventory at the same time?
 
 ## Notes for Appa
 
