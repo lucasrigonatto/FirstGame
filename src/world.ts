@@ -34,4 +34,5 @@ export type WorldBuild = {
 
 export type TownBuild = WorldBuild & {
   npcs: import("./npc.ts").NpcActor[];
+  bankChest: import("three").Group;
 };

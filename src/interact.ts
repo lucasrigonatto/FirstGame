@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export type InteractKind = "hostile" | "npc" | "node" | "loot";
+export type InteractKind = "hostile" | "npc" | "node" | "loot" | "bank";
 
 export type Interactable = {
   id: string;

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
 import { addSkillXp, createGameState, totalLevel, xpProgress, type SkillId } from "./game-state.ts";
-import { loadGame, readSavedEquipment, readSavedHotbar, readSavedInventory, saveGame } from "./save.ts";
+import { loadGame, readSavedBank, readSavedBankGold, readSavedEquipment, readSavedHotbar, readSavedInventory, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
@@ -71,6 +71,8 @@ type DebugApi = {
     loot: () => Array<{ id: string; name: string; x: number; z: number; gold: number; item: string | null; count: number }>;
     clickLoot: (id: string) => void;
     pelts: () => number;
+    bankCount: (id: string) => number;
+    openBank: () => void;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -318,6 +320,21 @@ export function startGame(root: HTMLElement): void {
   const invPanel = document.createElement("div");
   invPanel.className = "inv-panel hidden";
   root.appendChild(invPanel);
+  const bankPanel = document.createElement("div");
+  bankPanel.className = "bank-panel hidden";
+  root.appendChild(bankPanel);
+  const bankSlots: Array<{ id: ItemId; count: number } | null> = Array.from({ length: 60 }, () => null);
+  readSavedBank().forEach((entry, index) => {
+    if (!entry || typeof entry !== "object" || index >= bankSlots.length) {
+      return;
+    }
+    const slot = entry as { id?: string; count?: number };
+    if (slot.id && slot.id in ITEMS && typeof slot.count === "number" && slot.count > 0) {
+      bankSlots[index] = { id: slot.id as ItemId, count: slot.count };
+    }
+  });
+  let bankGold = readSavedBankGold();
+  let bankOpen = false;
   const craftPanel = document.createElement("div");
   craftPanel.className = "craft-panel hidden";
   craftPanel.innerHTML = `
@@ -538,6 +555,88 @@ export function startGame(root: HTMLElement): void {
     renderItemBar?.();
   };
   renderInventory();
+  const bankCanAdd = (id: ItemId, count: number): boolean => {
+    const def = ITEMS[id];
+    let left = count;
+    for (const slot of bankSlots) {
+      if (slot?.id === id) {
+        left -= Math.max(0, def.stack - slot.count);
+      }
+    }
+    return left <= bankSlots.filter((slot) => !slot).length * def.stack;
+  };
+  const bankAdd = (id: ItemId, count: number): boolean => {
+    if (!bankCanAdd(id, count)) {
+      return false;
+    }
+    const def = ITEMS[id];
+    let left = count;
+    for (const slot of bankSlots) {
+      if (slot?.id === id && slot.count < def.stack) {
+        const take = Math.min(left, def.stack - slot.count);
+        slot.count += take;
+        left -= take;
+      }
+    }
+    for (let i = 0; i < bankSlots.length && left > 0; i += 1) {
+      if (!bankSlots[i]) {
+        const take = Math.min(left, def.stack);
+        bankSlots[i] = { id, count: take };
+        left -= take;
+      }
+    }
+    return true;
+  };
+  const renderBank = (): void => {
+    bankPanel.innerHTML = `<h2>Bank</h2><div class="bank-grid">${bankSlots
+      .map((slot) => `<div class="inv-slot bank-slot"${slot ? ` data-item="${slot.id}" data-count="${slot.count}"` : ""}>${slot ? `${iconImg(slot.id, 26)}<span>${slot.count}</span>` : ""}</div>`)
+      .join("")}</div><div class="bank-gold"><span>Bank gold ${bankGold}</span><button type="button" data-bank-gold="deposit">Deposit 10</button><button type="button" data-bank-gold="withdraw">Withdraw 10</button></div>`;
+  };
+  const openBank = (): void => {
+    bankOpen = true;
+    bankPanel.classList.remove("hidden");
+    invPanel.classList.remove("hidden");
+    renderInventory();
+    renderBank();
+  };
+  const closeBank = (): void => {
+    bankOpen = false;
+    bankPanel.classList.add("hidden");
+  };
+  renderBank();
+  bankPanel.addEventListener("click", (event) => {
+    const goldBtn = (event.target as HTMLElement).closest("[data-bank-gold]");
+    if (goldBtn instanceof HTMLElement) {
+      if (goldBtn.dataset.bankGold === "deposit" && inventory.gold >= 10) {
+        inventory.gold -= 10;
+        state.gold = inventory.gold;
+        bankGold += 10;
+      } else if (goldBtn.dataset.bankGold === "withdraw" && bankGold >= 10) {
+        bankGold -= 10;
+        inventory.addGold(10);
+        state.gold = inventory.gold;
+      }
+      renderInventory();
+      renderBank();
+      return;
+    }
+    const slotEl = (event.target as HTMLElement).closest(".bank-slot");
+    if (!slotEl) {
+      return;
+    }
+    const index = [...bankPanel.querySelectorAll(".bank-slot")].indexOf(slotEl);
+    const slot = bankSlots[index];
+    if (!slot) {
+      return;
+    }
+    if (!inventory.add(slot.id, slot.count)) {
+      showMessage("Inventory full");
+      return;
+    }
+    bankSlots[index] = null;
+    renderInventory();
+    renderBank();
+  });
   const tips = createTooltips(root);
   bindItemTips = (): void => {
     invPanel.querySelectorAll<HTMLElement>("[data-item]").forEach((slot) => {
@@ -737,6 +836,16 @@ export function startGame(root: HTMLElement): void {
     }
     const def = ITEMS[slot.id];
     const now = clock.elapsedTime;
+    if (bankOpen) {
+      if (!bankAdd(slot.id, slot.count)) {
+        showMessage("Bank full");
+        return;
+      }
+      inventory.slots[index] = null;
+      renderInventory();
+      renderBank();
+      return;
+    }
     if (assignSlot !== null && (def.type === "food" || def.type === "potion")) {
       itemBar[assignSlot] = slot.id;
       assignSlot = null;
@@ -790,6 +899,14 @@ export function startGame(root: HTMLElement): void {
       getPosition: () => ({ x: npc.group.position.x, z: npc.group.position.z }),
     });
   }
+  registry.add({
+    id: "bank-chest",
+    kind: "bank",
+    name: "Bank",
+    object: town.bankChest,
+    radius: 1.1,
+    getPosition: () => ({ x: town.bankChest.position.x, z: town.bankChest.position.z }),
+  });
   for (const node of nodes) {
     const proxy = nodeMeshes.get(node.id);
     if (!proxy) continue;
@@ -1165,6 +1282,14 @@ export function startGame(root: HTMLElement): void {
       pathToInteractable(item, node.kind.startsWith("fish") ? 4.4 : 2.2);
       return;
     }
+    if (item.kind === "bank") {
+      pendingNpc = null;
+      if (Math.hypot(player.position.x - item.getPosition().x, player.position.z - item.getPosition().z) > 2.4) {
+        pathToInteractable(item, 2.2);
+      }
+      openBank();
+      return;
+    }
     if (item.kind === "loot") {
       pendingNpc = null;
       pendingLoot = item.id;
@@ -1232,6 +1357,7 @@ export function startGame(root: HTMLElement): void {
         showMessage("Craft cancelled");
       }
       craftPanel.classList.add("hidden");
+      closeBank();
     }
     if ((event.code === "Space" || event.code === "Enter") && dialog.isOpen()) {
       event.preventDefault();
@@ -1424,6 +1550,8 @@ export function startGame(root: HTMLElement): void {
       }
     },
     pelts: () => inventory.count("wolf-pelt"),
+    bankCount: (id) => bankSlots.reduce((sum, slot) => sum + (slot?.id === id ? slot.count : 0), 0),
+    openBank: () => openBank(),
     wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
@@ -1525,7 +1653,7 @@ export function startGame(root: HTMLElement): void {
     }
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
-      saveGame(state, inventory.slots, equipment, itemBar);
+      saveGame(state, inventory.slots, equipment, itemBar, bankSlots, bankGold);
     }
     ui.update(player.position.x, player.position.z, {
       hp: state.hp,

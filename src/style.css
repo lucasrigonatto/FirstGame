@@ -764,8 +764,40 @@ canvas.cursor-armed {
 
 .inv-panel.hidden,
 .craft-panel.hidden,
+.bank-panel.hidden,
 .game-message {
   display: none;
+}
+
+.bank-panel {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 280px;
+  max-height: 72vh;
+  overflow: auto;
+  padding: 10px;
+  background: var(--paper);
+  border: 2px solid #e2c48a;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+.bank-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.bank-gold {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.bank-gold button {
+  flex: 1;
 }
 
 .inv-grid {

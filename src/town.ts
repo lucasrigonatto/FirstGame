@@ -685,6 +685,19 @@ export function buildTown(): TownBuild {
   group.add(cart);
   addAabb(obstacles, 7.6, 11.4, 2.0, 1.2);
 
+  const chest = new THREE.Group();
+  chest.position.set(-7.4, 0, -12.6);
+  chest.userData.dynamic = true;
+  const chestBody = box(1.3, 0.7, 0.8, std(0x8a5a32), 0, 0.4, 0);
+  const chestLid = box(1.34, 0.16, 0.84, std(0x6d4a2c), 0, 0.82, 0);
+  const chestBand = box(1.36, 0.1, 0.86, std(0xc4a46a, 0.4, 0.4), 0, 0.55, 0);
+  chest.add(chestBody, chestLid, chestBand);
+  const chestTag = createNameTag("Bank");
+  chestTag.position.set(0, 1.6, 0);
+  chest.add(chestTag);
+  group.add(chest);
+  addAabb(obstacles, -7.4, -12.6, 1.4, 0.9);
+
   group.traverse((child) => {
     if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh) {
       return;
@@ -698,7 +711,7 @@ export function buildTown(): TownBuild {
   const batches = new Map<string, THREE.Mesh[]>();
   group.updateMatrixWorld(true);
   group.traverse((child) => {
-    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.dynamic) {
+    if (!(child instanceof THREE.Mesh) || child instanceof THREE.InstancedMesh || child.userData.dynamic || child.parent?.userData.dynamic) {
       return;
     }
     if (Array.isArray(child.material) || child.material.transparent) {
@@ -735,6 +748,7 @@ export function buildTown(): TownBuild {
     group,
     obstacles,
     npcs,
+    bankChest: chest,
     update: (time, dt) => {
       for (const update of updaters) {
         update(time, dt);
