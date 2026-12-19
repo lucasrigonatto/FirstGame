@@ -8,6 +8,7 @@ import { WalkGrid } from "./pathfinding.ts";
 import { createPlayer } from "./player.ts";
 import { buildTown } from "./town.ts";
 import { createUi } from "./ui.ts";
+import { createDialog, DIALOGS } from "./dialog.ts";
 import type { Obstacle } from "./world.ts";
 
 const YAW = Math.PI / 4;
@@ -50,6 +51,16 @@ export function startGame(root: HTMLElement): void {
 
   const state = createGameState();
   const ui = createUi(root, state);
+  const dialog = createDialog(root);
+  const talked = new Set<string>();
+  dialog.onClosed((id, completed) => {
+    if (!completed) {
+      return;
+    }
+    talked.add(id);
+    const npc = town.npcs.find((entry) => entry.id === id);
+    npc?.setQuestMarker(false);
+  });
 
   let viewSize = 15;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 220);
@@ -297,6 +308,11 @@ export function startGame(root: HTMLElement): void {
       disarm();
       clearTarget();
       pendingNpc = null;
+      dialog.close();
+    }
+    if ((event.code === "Space" || event.code === "Enter") && dialog.isOpen()) {
+      event.preventDefault();
+      dialog.advance();
     }
     if (event.code === "Digit1") handleSkill(1);
     if (event.code === "Digit2") handleSkill(2);
@@ -348,6 +364,7 @@ export function startGame(root: HTMLElement): void {
       disarm();
       clearTarget();
       pendingNpc = null;
+      dialog.close();
       issueMove(hit.x, hit.z);
     }
   });
@@ -420,7 +437,14 @@ export function startGame(root: HTMLElement): void {
     ui.update(player.position.x, player.position.z);
 
     if (pendingNpc && inRange(pendingNpc, TALK_RANGE) && !player.isPathing()) {
+      const script = DIALOGS[pendingNpc.id];
+      if (script) {
+        dialog.open(script, !talked.has(script.id));
+      }
       pendingNpc = null;
+    }
+    if (dialog.isOpen() && currentTarget?.kind === "npc" && !inRange(currentTarget, TALK_RANGE + 1.2)) {
+      dialog.close();
     }
     if (pendingSkill !== null && currentTarget && inRange(currentTarget, HOTBAR_SKILLS[pendingSkill - 1]?.range ?? 2.4)) {
       pendingSkill = null;
@@ -488,6 +512,7 @@ export function startGame(root: HTMLElement): void {
       pendingSkill = null;
       clearTarget();
       disarm();
+      dialog.close();
     }
 
     renderer.render(scene, camera);

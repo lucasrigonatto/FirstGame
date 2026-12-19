@@ -4,34 +4,34 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part A — targeting and interaction model**
+**Phase 3 Part B — NPC dialog and Elder Rowan tutorial**
 
-Parts B-H are not started yet.
+Parts C-H are not started yet.
 
 ## What was just done
 
-- One left-click now picks NPCs or walks on the ground.
-- Hover will use a gold ring for NPCs. Hostile and node rings are wired for later parts.
-- Target frame appears at the top center.
-- Hotbar 1-4 can arm a skill. Esc, ground click, or WASD cancels the target and the armed skill.
-- Player-facing strings from earlier phases are now English: You, Elder Rowan, Guard Bren, Power Slash, Flame Ritual, Ember Dart, Binding Roots, gold, help text.
-- Theme rule updated: northern European mythology, English only, no quests.
+- Clicking a friendly NPC paths to them and opens a bottom-center dialog.
+- Dialogs use a portrait initial, typewriter text, Continue, click, Space, and Esc.
+- Walking away or clicking the ground closes the dialog.
+- Elder Rowan has a 10-line English tutorial and shorter repeat lines.
+- Mira, Torren, Lila, Pim, and Guard Bren each have short English lines.
+- The `!` marker leaves Rowan and Torren after the first full conversation.
+- No quests were added.
 
 ## What is next
 
-Part B: NPC dialog and Elder Rowan tutorial.
+Part C: Murklet combat, auto-attack, and the four hotbar skills.
 
 ## Known bugs / limits
 
-- Dialogs are not open yet. Clicking an NPC only paths to them and selects them.
-- No hostiles exist until Part C.
+- Combat is not in yet.
 - HUD still uses the Phase 2 orbs until Part D.
 
 ## Questions for Appa
 
-- None for Part A.
+- None for Part B.
 
 ## Notes for Appa
 
-- Read `AGENTS.md` before changing code.
 - Game language is English only.
+- No quests.
