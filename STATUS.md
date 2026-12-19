@@ -4,49 +4,40 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 complete — targeting, dialog, combat, HUD, skills, gathering, food, cleanup**
+**Phase 4 in progress — Part A combat visuals landed; Parts B-E still open**
 
-Stopped here. No quests, no day/night, no sound, no multiplayer, no new regions.
+Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, English only.
 
 ## What was just done
 
-- Part H: seeded procedural textures, paused the render loop while the tab is hidden, added `?debug=1`, and added spawn fixtures `?spawn=field|forge|pond|cliff`.
-- Screenshot: `docs/screenshots/phase-3.png`.
+- Part A: melee and skill attacks now have pooled VFX readable from the isometric camera.
+- Melee and Power Slash show a swing arc. Power Slash also drops a ground ring.
+- Flame Ritual shows a growing rune circle while casting, then a fire pillar, burst, and scorch mark.
+- Ember Dart flies from the hero to the target. Binding Roots rise around the target for the snare.
+- Murklet hits lunge and splat, and the hero gets a short red vignette.
+- Screenshot: `docs/screenshots/phase-4-combat.png` (Power Slash arc on top, Flame Ritual pillar below).
 
 ## Part commits
 
-- A `04ff15c` targeting and English strings
-- B `64487e9` NPC dialog and tutorial
-- C `48701f1` Murklet combat and hotbar skills
-- D `ab16be4` vitals HUD
-- E `281bad1` skills 1-999 and save
-- F `2ed53ec` inventory and gathering
-- G `6cdbd40` food and potions
-- H this cleanup commit
+- Phase 3 H `1b76071` cleanup
+- Phase 4 A this commit
 
 ## Acceptance notes
 
-- Rowan dialog opened after pathing; the `!` marker left after the tutorial.
-- Guard Bren dialog opened. NPCs are not attackable.
-- Clicking a Murklet selected it and auto-attack reduced its HP, then a kill granted 3 gold.
-- Flame Ritual / Ember Dart / Binding Roots are wired to the Part A targeting rules. Full skill combat was not re-timed in the throttled test browser.
-- HUD vitals panel is bottom-left. Target frame shows the current target.
-- K panel lists 14 skills.
-- Chopping a pine produced logs.
-- Inventory is 5x6. A potion was consumed on click.
-- `?spawn=field` starts at `0, 30`. `?debug=1` shows FPS, draws, path time, and position.
+- Power Slash arc and ground ring were visible in a real browser screenshot.
+- Flame Ritual fire pillar was visible in a real browser screenshot. The rune circle is drawn during the 2s cast; the automated screenshot often landed after the cast, on the pillar.
+- Ember Dart, Binding Roots, and the Murklet vignette are wired, but were not each captured as separate screenshots in this pass.
 
 ## Known bugs / limits
 
-- The automated browser ran slowly, so some timed checks needed long waits.
-- Fishing spot movement, cliff mining, campfire cooking, and food buffs are implemented but were not all re-run end to end in this last pass.
-- Smithing and enhancement remain design-only.
+- The automated browser is slow, so short effects can finish before a screenshot lands.
+- Fishing, workshop timing, and equipment are still Phase 3 behavior until later Part commits.
 - No quests.
 
 ## Questions for Appa
 
-- Please review `docs/screenshots/phase-3.png`.
-- Which acceptance item should be rechecked first on a normal desktop browser?
+- Please review `docs/screenshots/phase-4-combat.png`.
+- Can you see the Power Slash arc and the Flame Ritual pillar at the default zoom?
 
 ## Notes for Appa
 

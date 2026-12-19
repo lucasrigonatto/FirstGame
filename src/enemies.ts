@@ -14,6 +14,7 @@ export type EnemyActor = {
   update: (time: number, dt: number, player: { x: number; z: number }, now: number) => void;
   hurt: (amount: number, now: number) => boolean;
   root: (until: number) => void;
+  lunge: (x: number, z: number) => void;
 };
 
 const SPAWNS: Array<[number, number]> = [
@@ -64,6 +65,13 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
     home: { x, z },
     root: (until) => {
       actor.rootedUntil = until;
+    },
+    lunge: (x, z) => {
+      const dx = x - group.position.x;
+      const dz = z - group.position.z;
+      const dist = Math.hypot(dx, dz) || 1;
+      group.position.x += (dx / dist) * 0.35;
+      group.position.z += (dz / dist) * 0.35;
     },
     hurt: (amount, now) => {
       if (!actor.alive) {

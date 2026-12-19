@@ -14,6 +14,7 @@ import { createMurklets, murkletBump } from "./enemies.ts";
 import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, type ItemId } from "./inventory.ts";
 import type { Obstacle } from "./world.ts";
+import { createVfx } from "./vfx.ts";
 
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
@@ -30,6 +31,10 @@ type DebugApi = {
   clickWorld: (x: number, z: number) => void;
   clickNpc: (name: string) => void;
   clickHostile: () => void;
+  standNearHostile: () => void;
+  heal: () => void;
+  demoCast: (slot: number) => void;
+  casting: () => number | null;
   clickNode: (id: string) => void;
   logs: () => number;
   givePotion: () => void;
@@ -131,6 +136,10 @@ export function startGame(root: HTMLElement): void {
     enemyRoot.add(enemy.group);
   }
   scene.add(enemyRoot);
+  const vfx = createVfx(scene);
+  const vignette = document.createElement("div");
+  vignette.className = "hit-vignette";
+  root.appendChild(vignette);
 
   const floatLayer = document.createElement("div");
   floatLayer.className = "float-layer";
@@ -532,8 +541,15 @@ export function startGame(root: HTMLElement): void {
     }
     const killed = enemy.hurt(damage, clock.elapsedTime);
     item.hp = enemy.hp;
-    floatText(String(damage), "damage", enemy.group.position.x, enemy.group.position.z);
+    floatText(String(damage), killed ? "damage kill" : "damage", enemy.group.position.x, enemy.group.position.z);
     hitPauseUntil = clock.elapsedTime + 0.06;
+    vfx.sparks(enemy.group.position.x, enemy.group.position.z);
+    vfx.flash(enemy.group);
+    const dx = enemy.group.position.x - player.position.x;
+    const dz = enemy.group.position.z - player.position.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    enemy.group.position.x += (dx / dist) * 0.18;
+    enemy.group.position.z += (dz / dist) * 0.18;
     if (killed) {
       grantKill(enemyId, slot);
     }
@@ -546,22 +562,28 @@ export function startGame(root: HTMLElement): void {
     }
     state.mp = Math.max(0, state.mp - skill.mana);
     cooldowns[slot] = clock.elapsedTime + skill.cooldown;
+    const pos = target.getPosition();
+    player.face(pos.x, pos.z);
+    player.playAttack();
     if (slot === 1) {
+      vfx.slash(player.position.x, player.position.z, player.group.rotation.y, true);
       hitEnemy(target.id, 8, 1);
     } else if (slot === 2) {
-      const origin = target.getPosition();
+      vfx.ritualBurst(pos.x, pos.z);
       for (const enemy of enemies) {
         if (!enemy.alive) continue;
-        const dist = Math.hypot(enemy.group.position.x - origin.x, enemy.group.position.z - origin.z);
+        const dist = Math.hypot(enemy.group.position.x - pos.x, enemy.group.position.z - pos.z);
         if (dist <= 3.2) {
           hitEnemy(enemy.id, 16, 2);
         }
       }
     } else if (slot === 3) {
+      vfx.dart(player.position.x, player.position.z, pos.x, pos.z);
       hitEnemy(target.id, 12, 3);
     } else if (slot === 4) {
       const enemy = findEnemy(target.id);
       enemy?.root(clock.elapsedTime + 2);
+      vfx.roots(pos.x, pos.z);
       hitEnemy(target.id, 4, 4);
     }
   };
@@ -761,6 +783,20 @@ export function startGame(root: HTMLElement): void {
         handleInteract(hostile);
       }
     },
+    heal: () => {
+      state.hp = state.maxHp;
+      state.mp = state.maxMp;
+    },
+    standNearHostile: () => {
+      const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
+      if (!hostile) {
+        return;
+      }
+      const pos = hostile.getPosition();
+      player.position.set(pos.x + 1.4, 0, pos.z);
+      handleInteract(hostile);
+      player.clearPath();
+    },
     hp: state.hp,
     enemyHp: 0,
     holdKey: (code, down) => {
@@ -772,6 +808,12 @@ export function startGame(root: HTMLElement): void {
       syncKeys();
     },
     pressSkill: (slot) => handleSkill(slot),
+    demoCast: (slot) => {
+      debug.heal();
+      debug.standNearHostile();
+      handleSkill(slot);
+    },
+    casting: () => castSlot,
   };
   (window as Window & { __lv?: DebugApi }).__lv = debug;
 
@@ -797,6 +839,7 @@ export function startGame(root: HTMLElement): void {
     player.update(dt, keys, camera, obstacles);
     town.update(time, dt);
     field.update(time, dt);
+    vfx.update(dt);
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
       saveGame(state, inventory.slots);
@@ -825,6 +868,10 @@ export function startGame(root: HTMLElement): void {
         state.hp = Math.max(0, state.hp - bump);
         addSkillXp(state, "tank", 3);
         ui.flashDamage();
+        enemy.lunge(player.position.x, player.position.z);
+        vfx.splat(player.position.x, player.position.z);
+        vignette.classList.add("visible");
+        window.setTimeout(() => vignette.classList.remove("visible"), 180);
         floatText(String(bump), "damage", player.position.x, player.position.z);
         if (state.hp <= 0) {
           player.position.set(0, 0, 4);
@@ -936,12 +983,19 @@ export function startGame(root: HTMLElement): void {
       }
     }
 
+    if (castSlot !== 2) {
+      vfx.ritualStop();
+    }
+
     if (castSlot !== null) {
       const skill = HOTBAR_SKILLS[castSlot - 1];
       const fill = castBar.querySelector("div");
       if (fill instanceof HTMLElement && skill) {
         const left = Math.max(0, castEnds - time);
         fill.style.width = `${(1 - left / skill.castTime) * 100}%`;
+      }
+      if (castSlot === 2) {
+        vfx.ritualCharge(player.position.x, player.position.z, 1 - Math.max(0, castEnds - time) / 2);
       }
       if (player.isPathing() || keys.x !== 0 || keys.z !== 0) {
         castSlot = null;
@@ -961,6 +1015,10 @@ export function startGame(root: HTMLElement): void {
         clearTarget();
       } else if (inRange(currentTarget, 2.4) && !player.isPathing()) {
         attackReady = time + 1.1;
+        const pos = currentTarget.getPosition();
+        player.face(pos.x, pos.z);
+        player.playAttack();
+        vfx.slash(player.position.x, player.position.z, player.group.rotation.y, false);
         hitEnemy(currentTarget.id, 5, 1);
       } else if (!inRange(currentTarget, 2.4) && !player.isPathing()) {
         pathToInteractable(currentTarget, 2.4);

@@ -549,6 +549,23 @@ canvas.cursor-armed {
   color: #ffe08a;
 }
 
+.float-num.kill {
+  font-size: 28px;
+  color: #fff4c4;
+}
+
+.hit-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 80px rgba(160, 20, 20, 0);
+  transition: box-shadow 0.12s ease;
+}
+
+.hit-vignette.visible {
+  box-shadow: inset 0 0 90px rgba(160, 20, 20, 0.45);
+}
+
 .float-num.gold {
   color: #f0c14a;
 }

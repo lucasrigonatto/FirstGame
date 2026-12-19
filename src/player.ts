@@ -16,6 +16,8 @@ export type PlayerActor = {
   setPath: (points: PathPoint[]) => void;
   clearPath: () => void;
   isPathing: () => boolean;
+  playAttack: () => void;
+  face: (x: number, z: number) => void;
 };
 
 export type PlayerInput = {
@@ -142,6 +144,7 @@ export function createPlayer(): PlayerActor {
   const up = new THREE.Vector3(0, 1, 0);
   let walkCycle = 0;
   let swing = 0;
+  let attackTime = 0;
 
   const clearPath = (): void => {
     path = [];
@@ -155,6 +158,12 @@ export function createPlayer(): PlayerActor {
     },
     clearPath,
     isPathing: () => path.length > 0,
+    playAttack: () => {
+      attackTime = 0.28;
+    },
+    face: (x, z) => {
+      group.rotation.y = Math.atan2(x - group.position.x, z - group.position.z);
+    },
     update: (dt, input, camera, obstacles) => {
       wish.set(0, 0, 0);
       const usingKeys = input.x !== 0 || input.z !== 0;
@@ -209,6 +218,14 @@ export function createPlayer(): PlayerActor {
       rightLeg.rotation.x = -swing;
       leftArm.rotation.x = -swing;
       rightArm.rotation.x = swing;
+      if (attackTime > 0) {
+        attackTime -= dt;
+        const slash = 1 - attackTime / 0.28;
+        rightArm.rotation.x = -1.4 + slash * 2.2;
+        rightArm.rotation.z = -0.6 + slash * 1.1;
+      } else {
+        rightArm.rotation.z *= Math.max(0, 1 - dt * 10);
+      }
       const breath = moving ? 0 : Math.sin(walkCycle) * 0.025;
       visual.position.y = breath;
       ring.scale.setScalar(1 + Math.sin(performance.now() * 0.004) * 0.06);
