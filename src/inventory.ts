@@ -84,11 +84,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   "minor-health-potion": { id: "minor-health-potion", name: "Minor Health Potion", icon: "+", stack: 99, type: "potion", instantHeal: 30, value: 10 },
   "minor-mana-potion": { id: "minor-mana-potion", name: "Minor Mana Potion", icon: "*", stack: 99, type: "potion", manaHeal: 12, value: 10 },
   "fishing-rod": { id: "fishing-rod", name: "Fishing Rod", icon: "F", stack: 1, type: "equipment", slot: "rod", value: 20, gatherScale: 1 },
-  "iron-fishing-rod": { id: "iron-fishing-rod", name: "Iron Fishing Rod", icon: "F", stack: 1, type: "equipment", slot: "rod", value: 40, gatherScale: 0.7 },
+  "iron-fishing-rod": { id: "iron-fishing-rod", name: "Iron Fishing Rod", icon: "F", stack: 1, type: "equipment", slot: "rod", value: 40, gatherScale: 0.55 },
   "bronze-axe": { id: "bronze-axe", name: "Bronze Axe", icon: "A", stack: 1, type: "equipment", slot: "axe", value: 25, gatherScale: 1 },
-  "iron-axe": { id: "iron-axe", name: "Iron Axe", icon: "A", stack: 1, type: "equipment", slot: "axe", value: 45, gatherScale: 0.65 },
+  "iron-axe": { id: "iron-axe", name: "Iron Axe", icon: "A", stack: 1, type: "equipment", slot: "axe", value: 45, gatherScale: 0.55 },
   "bronze-pickaxe": { id: "bronze-pickaxe", name: "Bronze Pickaxe", icon: "M", stack: 1, type: "equipment", slot: "pickaxe", value: 25, gatherScale: 1 },
-  "iron-pickaxe": { id: "iron-pickaxe", name: "Iron Pickaxe", icon: "M", stack: 1, type: "equipment", slot: "pickaxe", value: 45, gatherScale: 0.65 },
+  "iron-pickaxe": { id: "iron-pickaxe", name: "Iron Pickaxe", icon: "M", stack: 1, type: "equipment", slot: "pickaxe", value: 45, gatherScale: 0.55 },
   "wooden-sword": { id: "wooden-sword", name: "Wooden Sword", icon: "W", stack: 1, type: "equipment", slot: "weapon", damage: 2, skill: "swordsman", value: 50 },
   "iron-sword": { id: "iron-sword", name: "Iron Sword", icon: "W", stack: 1, type: "equipment", slot: "weapon", damage: 5, skill: "swordsman", value: 120 },
   "iron-shield": { id: "iron-shield", name: "Iron Shield", icon: "S", stack: 1, type: "equipment", slot: "shield", defense: 4, skill: "tank", value: 90 },
@@ -123,7 +123,7 @@ export function isRod(id: ItemId | undefined): boolean {
   return id === "fishing-rod" || id === "iron-fishing-rod";
 }
 
-export type Slot = { id: ItemId; count: number } | null;
+export type Slot = { id: ItemId; count: number; plus?: number } | null;
 
 export class Inventory {
   slots: Slot[] = Array.from({ length: 30 }, () => null);

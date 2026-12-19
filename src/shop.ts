@@ -41,8 +41,6 @@ export const SHOPS: Record<ShopId, ShopDef> = {
       "iron-pickaxe",
       "fishing-rod",
       "iron-fishing-rod",
-      "logs",
-      "plank",
       "copper-ore",
       "lake-trout",
       "river-salmon",

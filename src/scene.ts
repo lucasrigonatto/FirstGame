@@ -26,6 +26,7 @@ import { distToRiver } from "./river.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { createLootField } from "./loot.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
+import { enhanceStep, glowTier, PLAYABLE_ENHANCE } from "./enhance.ts";
 import { equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
 import type { EquipSlot } from "./inventory.ts";
 
@@ -73,6 +74,9 @@ type DebugApi = {
     pelts: () => number;
     bankCount: (id: string) => number;
     openBank: () => void;
+    giveOre: (count: number) => void;
+    weaponPlus: () => number;
+    openEnhance: () => void;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -123,6 +127,9 @@ export function startGame(root: HTMLElement): void {
     const shop = shopForNpc(id);
     if (shop) {
       openShop(shop);
+    }
+    if (id === "torren") {
+      openEnhance();
     }
   });
 
@@ -475,6 +482,53 @@ export function startGame(root: HTMLElement): void {
     message.classList.add("visible");
     window.setTimeout(() => message.classList.remove("visible"), 1400);
   };
+  const enhancePanel = document.createElement("div");
+  enhancePanel.className = "enhance-panel hidden";
+  root.appendChild(enhancePanel);
+  const renderEnhance = (): void => {
+    const weapon = equipment.weapon;
+    const plus = weapon?.plus ?? 0;
+    const step = enhanceStep(plus);
+    const canEnhance = Boolean(weapon && step && step.level <= PLAYABLE_ENHANCE);
+    enhancePanel.innerHTML = `<h2>Torren's Forge</h2><p>${weapon ? `${ITEMS[weapon.id].name} +${plus}` : "Equip a weapon first."}</p><p>${step && canEnhance ? `Next +${step.level}: ${step.gold}g + ${step.ore} Copper Ore. Success ${Math.round(step.success * 100)}%.` : "This taste stops at +5. The forge data already knows +15."}</p><p>Glow: ${glowTier(plus)}</p><button type="button" data-enhance="1"${canEnhance ? "" : " disabled"}>Enhance</button>`;
+  };
+  const openEnhance = (): void => {
+    enhancePanel.classList.remove("hidden");
+    renderEnhance();
+  };
+  const closeEnhance = (): void => {
+    enhancePanel.classList.add("hidden");
+  };
+  enhancePanel.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("[data-enhance]");
+    if (!button) {
+      return;
+    }
+    const weapon = equipment.weapon;
+    const plus = weapon?.plus ?? 0;
+    const step = enhanceStep(plus);
+    if (!weapon || !step || step.level > PLAYABLE_ENHANCE) {
+      showMessage("Equip a weapon first.");
+      return;
+    }
+    if (inventory.gold < step.gold || inventory.count("copper-ore") < step.ore) {
+      showMessage("Need gold and copper ore.");
+      return;
+    }
+    inventory.gold -= step.gold;
+    state.gold = inventory.gold;
+    inventory.remove("copper-ore", step.ore);
+    if (Math.random() <= step.success) {
+      weapon.plus = step.level;
+      player.applyGear(equipment);
+      renderGear();
+      showMessage(`Weapon is now +${step.level}.`);
+    } else {
+      showMessage("Enhancement failed. Materials lost.");
+    }
+    renderInventory();
+    renderEnhance();
+  });
   const shopPanel = document.createElement("div");
   shopPanel.className = "shop-panel hidden";
   root.appendChild(shopPanel);
@@ -694,7 +748,7 @@ export function startGame(root: HTMLElement): void {
   };
   const renderGear = (): void => {
     const totals = equipmentTotals(equipment);
-    gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-layout"><div class="gear-doll"><div class="gear-body"></div>${gearSlot("helmet")}${gearSlot("necklace")}${gearSlot("cape")}${gearSlot("chest")}${gearSlot("weapon")}${gearSlot("shield")}${gearSlot("gloves")}${gearSlot("bracers")}${gearSlot("legs")}${gearSlot("boots")}${gearSlot("ammo")}</div><div class="gear-stats">Damage ${5 + totals.damage}<br>Defense ${totals.defense}<br>HP ${state.maxHp}<br>MP ${state.maxMp}</div></div><div class="gear-tools">${gearSlot("axe")}${gearSlot("pickaxe")}${gearSlot("rod")}</div>`;
+    gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-layout"><div class="gear-doll"><div class="gear-body"></div>${gearSlot("helmet")}${gearSlot("necklace")}${gearSlot("cape")}${gearSlot("chest")}${gearSlot("weapon")}${gearSlot("shield")}${gearSlot("gloves")}${gearSlot("bracers")}${gearSlot("legs")}${gearSlot("boots")}${gearSlot("ammo")}</div><div class="gear-stats">Damage ${5 + totals.damage}<br>Weapon +${equipment.weapon?.plus ?? 0}<br>Defense ${totals.defense}<br>HP ${state.maxHp}<br>MP ${state.maxMp}</div></div><div class="gear-tools">${gearSlot("axe")}${gearSlot("pickaxe")}${gearSlot("rod")}</div>`;
     bindItemTips?.();
   };
   const syncGear = (): void => {
@@ -1351,6 +1405,7 @@ export function startGame(root: HTMLElement): void {
       clearTarget();
       pendingNpc = null;
       closeShop();
+      closeEnhance();
       dialog.close();
       if (craftQueue.length > 0) {
         stopCraft(true);
@@ -1552,6 +1607,12 @@ export function startGame(root: HTMLElement): void {
     pelts: () => inventory.count("wolf-pelt"),
     bankCount: (id) => bankSlots.reduce((sum, slot) => sum + (slot?.id === id ? slot.count : 0), 0),
     openBank: () => openBank(),
+    giveOre: (count) => {
+      inventory.add("copper-ore", count);
+      renderInventory();
+    },
+    weaponPlus: () => equipment.weapon?.plus ?? 0,
+    openEnhance: () => openEnhance(),
     wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,

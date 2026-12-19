@@ -800,6 +800,23 @@ canvas.cursor-armed {
   flex: 1;
 }
 
+.enhance-panel {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 260px;
+  padding: 10px;
+  background: var(--paper);
+  border: 2px solid #e2c48a;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+.enhance-panel.hidden {
+  display: none;
+}
+
 .inv-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);

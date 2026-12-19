@@ -255,6 +255,18 @@ export function createPlayer(): PlayerActor {
     },
     applyGear: (equipment) => {
       weaponId = equipment.weapon?.id ?? null;
+      const plus = equipment.weapon?.plus ?? 0;
+      const swordMat = sword.material as THREE.MeshStandardMaterial;
+      if (plus >= 4) {
+        swordMat.emissive.setHex(0x4aa3ff);
+        swordMat.emissiveIntensity = 0.85;
+      } else if (plus >= 1) {
+        swordMat.emissive.setHex(0xf4f1e4);
+        swordMat.emissiveIntensity = 0.55;
+      } else {
+        swordMat.emissive.setHex(0x000000);
+        swordMat.emissiveIntensity = 0;
+      }
       shield.visible = equipment.shield !== null;
       helmet.visible = equipment.helmet !== null;
       cape.visible = equipment.cape !== null;

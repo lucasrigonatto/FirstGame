@@ -47,7 +47,7 @@ export function equipmentTotals(equipment: Equipment): { damage: number; defense
       continue;
     }
     const def = ITEMS[item.id];
-    damage += def.damage ?? 0;
+    damage += (def.damage ?? 0) + (item.plus ?? 0);
     defense += def.defense ?? 0;
   }
   return { damage, defense };
@@ -62,7 +62,8 @@ export function readEquipment(raw: unknown): Equipment {
   for (const slot of EQUIP_SLOTS) {
     const entry = data[slot.id];
     if (entry && entry.id && entry.id in ITEMS && typeof entry.count === "number" && entry.count > 0) {
-      equipment[slot.id] = { id: entry.id as ItemId, count: entry.count };
+      const plus = typeof (entry as { plus?: number }).plus === "number" ? Math.max(0, Math.min(15, Math.floor((entry as { plus?: number }).plus ?? 0))) : 0;
+      equipment[slot.id] = plus > 0 ? { id: entry.id as ItemId, count: entry.count, plus } : { id: entry.id as ItemId, count: entry.count };
     }
   }
   return equipment;
