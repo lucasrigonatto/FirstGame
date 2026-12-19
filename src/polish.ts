@@ -1,12 +1,30 @@
 import * as THREE from "three";
 
-export function contactDisc(radius: number): THREE.Mesh {
+function discTexture(inner: number): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("Canvas 2D unavailable");
+  }
+  const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+  gradient.addColorStop(0, `rgba(20, 24, 14, ${inner})`);
+  gradient.addColorStop(0.55, `rgba(20, 24, 14, ${inner * 0.45})`);
+  gradient.addColorStop(1, "rgba(20, 24, 14, 0)");
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+export function contactDisc(radius: number, strength = 0.42): THREE.Mesh {
   const mesh = new THREE.Mesh(
-    new THREE.CircleGeometry(radius, 18),
+    new THREE.CircleGeometry(radius, 20),
     new THREE.MeshBasicMaterial({
-      color: 0x1c2414,
+      map: discTexture(strength),
       transparent: true,
-      opacity: 0.28,
       depthWrite: false,
     }),
   );
@@ -42,7 +60,9 @@ export function createWaterMaterial(flowX: number, flowZ: number): THREE.ShaderM
         vec3 deep = vec3(0.16, 0.46, 0.66);
         vec3 light = vec3(0.42, 0.76, 0.86);
         vec3 color = mix(deep, light, wave * 0.45 + stripe * 0.25);
-        color += spark * 0.38;
+        float band = sin(vUv.y * 18.0 + uTime * 1.1 + wave) * 0.5 + 0.5;
+        color = mix(color, vec3(0.78, 0.92, 0.96), band * 0.16);
+        color += spark * 0.42;
         gl_FragColor = vec4(color, 0.9);
       }
     `,

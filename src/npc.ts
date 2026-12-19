@@ -135,11 +135,16 @@ export function createNpc(def: NpcDef): NpcActor {
   leftArm.castShadow = true;
   rightArm.castShadow = true;
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 12), skin);
-  head.position.y = 1.5;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), skin);
+  head.position.y = 1.54;
   head.castShadow = true;
+  const eyeMat = npcMaterial(0x2a2118);
+  const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
+  const rightEye = leftEye.clone();
+  leftEye.position.set(-0.08, 1.58, 0.24);
+  rightEye.position.set(0.08, 1.58, 0.24);
 
-  visual.add(leftLeg, rightLeg, leftBoot, rightBoot, torso, belt, leftArm, rightArm, head);
+  visual.add(leftLeg, rightLeg, leftBoot, rightBoot, torso, belt, leftArm, rightArm, head, leftEye, rightEye);
   addHat(visual, def.role, def.tunic);
   const tag = createNameTag(def.name, { quest: def.quest });
   group.add(contactDisc(0.5), tag);

@@ -104,7 +104,7 @@ function makeBuilding(
   group.add(box(0.7, 0.7, 0.08, windowMat, w * 0.28, 1.7, d / 2 + 0.03));
   const ridge = box(0.16, 0.16, d + 0.9, std(roofColor, 0.6), 0, wallH + 2.05, 0);
   group.add(ridge);
-  group.add(contactDisc(Math.max(w, d) * 0.62));
+  group.add(contactDisc(Math.max(w, d) * 0.72, 0.7));
   return group;
 }
 
@@ -443,6 +443,31 @@ export function buildTown(): TownBuild {
   });
   const innSign = box(1.8, 0.5, 0.08, std(0xf0c14a), -13.2, 2.6, -5.05);
   group.add(innSign);
+  const hang = (x: number, z: number, color: number): void => {
+    group.add(box(0.08, 0.7, 0.08, wood, x, 2.5, z));
+    group.add(box(0.9, 0.55, 0.08, std(color), x, 2.05, z));
+  };
+  hang(-11.2, -5.2, 0xd46a8a);
+  hang(10.6, -3.2, 0x8a4b2a);
+  hang(18.6, -4.6, 0xf0c14a);
+  hang(-5.2, -11.6, 0x2f8f8a);
+  hang(5.4, -11.6, 0xd0892a);
+  const flowerBox = (x: number, z: number): void => {
+    group.add(box(0.9, 0.22, 0.28, wood, x, 0.2, z));
+    group.add(box(0.7, 0.16, 0.16, std(0xd46a8a), x, 0.36, z));
+  };
+  flowerBox(-12.4, -4.6);
+  flowerBox(11.4, -3.4);
+  const well = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.78, 0.7, 12), std(0x8d8680, 0.9));
+  well.position.set(-2.4, 0.35, -8.4);
+  well.castShadow = true;
+  group.add(well);
+  const wellShade = contactDisc(1.1, 0.65);
+  wellShade.position.set(-2.4, 0.035, -8.4);
+  group.add(wellShade);
+  addAabb(obstacles, -2.4, -8.4, 1.5, 1.5);
+  group.add(makeLantern(-3.2, 14));
+  group.add(makeLantern(3.2, 14));
 
   return {
     group,

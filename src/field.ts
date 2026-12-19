@@ -53,10 +53,23 @@ function scatter(
   return mesh;
 }
 
+function blocked(x: number, z: number): boolean {
+  if (z < 24 && Math.abs(x) < 23) return true;
+  if (Math.abs(x) < 3.2 && z > 20 && z < 74) return true;
+  if (z > 44.4 && z < 51.6) return true;
+  if (Math.hypot(x - 16.5, z - 64) < 6.1) return true;
+  return false;
+}
+
 function fieldSpot(index: number, salt: number): { x: number; z: number } {
-  const x = -40 + ((index * 17 + salt * 13) % 80);
-  const z = 26 + ((index * 29 + salt * 7) % 58);
-  return { x, z };
+  for (let step = 0; step < 8; step += 1) {
+    const x = -40 + ((index * 17 + salt * 13 + step * 11) % 80);
+    const z = 26 + ((index * 29 + salt * 7 + step * 5) % 58);
+    if (!blocked(x, z)) {
+      return { x, z };
+    }
+  }
+  return { x: -30, z: 34 };
 }
 
 export function buildField(): WorldBuild {
@@ -114,6 +127,12 @@ export function buildField(): WorldBuild {
     foam.rotation.x = -Math.PI / 2;
     foam.position.set(0, 0.055, z);
     group.add(foam);
+  }
+  for (const x of [-2.4, 2.4]) {
+    const fordFoam = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 5.6), foamMat);
+    fordFoam.rotation.x = -Math.PI / 2;
+    fordFoam.position.set(x, 0.07, 48);
+    group.add(fordFoam);
   }
 
   const bankMat = new THREE.MeshStandardMaterial({ color: 0xc2b48a, roughness: 0.92 });
@@ -199,6 +218,43 @@ export function buildField(): WorldBuild {
     scatter(50, new THREE.DodecahedronGeometry(0.09, 0), std(0x8d8680, 0.95), (i) => {
       const spot = fieldSpot(i, 9);
       return { x: spot.x - 0.5, z: spot.z + 0.2, s: 0.7 + (i % 4) * 0.12, yaw: i };
+    }),
+  );
+  group.add(
+    scatter(28, new THREE.CircleGeometry(0.7, 10).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8a6840, roughness: 1 }), (i) => {
+      const spot = fieldSpot(i, 12);
+      return { x: spot.x, z: spot.z, s: 0.8 + (i % 3) * 0.2, yaw: i };
+    }),
+  );
+  group.add(
+    scatter(22, new THREE.SphereGeometry(0.28, 8, 6), std(0x2f7a38, 0.85), (i) => {
+      const spot = fieldSpot(i, 15);
+      return { x: spot.x, z: spot.z, s: 0.8 + (i % 4) * 0.1, yaw: i * 0.4 };
+    }),
+  );
+  group.add(
+    scatter(22, new THREE.SphereGeometry(0.06, 6, 6), std(0xc43b4a, 0.5), (i) => {
+      const spot = fieldSpot(i, 15);
+      return { x: spot.x + 0.12, z: spot.z + 0.1, s: 1, yaw: 0 };
+    }),
+  );
+  group.add(
+    scatter(18, new THREE.SphereGeometry(0.08, 6, 6), std(0xd9c4a0, 0.7), (i) => {
+      const spot = fieldSpot(i, 18);
+      return { x: spot.x, z: spot.z, s: 0.9, yaw: 0 };
+    }),
+  );
+  group.add(
+    scatter(36, new THREE.ConeGeometry(0.05, 0.7, 5), std(0x6f9a45, 0.8), (i) => {
+      const side = i % 2 === 0 ? 43.6 : 52.4;
+      const x = -28 + (i * 3.1) % 56;
+      const pond = i > 27;
+      return {
+        x: pond ? 16.5 + Math.cos(i) * 6.3 : x,
+        z: pond ? 64 + Math.sin(i) * 6.3 : side,
+        s: 0.8 + (i % 3) * 0.15,
+        yaw: i,
+      };
     }),
   );
 

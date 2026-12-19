@@ -116,20 +116,25 @@ export function createPlayer(): PlayerActor {
     const limb = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.4, 4, 8), tunic);
     limb.position.y = -0.24;
     limb.castShadow = true;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), skin);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), skin);
     hand.position.y = -0.5;
     arm.add(limb, hand);
   }
 
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 12), skin);
-  head.position.y = 1.56;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 12), skin);
+  head.position.y = 1.6;
   head.castShadow = true;
+  const eyeMat = mat(0x2a2118, 0.4);
+  const leftEye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
+  const rightEye = leftEye.clone();
+  leftEye.position.set(-0.09, 1.64, 0.26);
+  rightEye.position.set(0.09, 1.64, 0.26);
 
   const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.27, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+    new THREE.SphereGeometry(0.33, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
     hairMat,
   );
-  hair.position.y = 1.62;
+  hair.position.y = 1.68;
 
   visual.add(
     leftLeg,
@@ -140,6 +145,8 @@ export function createPlayer(): PlayerActor {
     leftArm,
     rightArm,
     head,
+    leftEye,
+    rightEye,
     hair,
   );
   group.add(contactDisc(0.55));
