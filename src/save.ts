@@ -12,6 +12,7 @@ type SaveData = {
   skillXp: Record<string, number>;
   inventory: unknown[];
   equipment?: unknown;
+  hotbar?: unknown;
 };
 
 export function loadGame(): GameState {
@@ -43,7 +44,7 @@ export function loadGame(): GameState {
   }
 }
 
-export function saveGame(state: GameState, inventory: unknown[] = [], equipment: unknown = {}): void {
+export function saveGame(state: GameState, inventory: unknown[] = [], equipment: unknown = {}, hotbar: unknown = []): void {
   const payload: SaveData = {
     version: 2,
     x: state.x,
@@ -54,6 +55,7 @@ export function saveGame(state: GameState, inventory: unknown[] = [], equipment:
     skillXp: { ...state.skillXp },
     inventory,
     equipment,
+    hotbar,
   };
   localStorage.setItem(KEY, JSON.stringify(payload));
 }
@@ -81,6 +83,19 @@ export function readSavedEquipment(): unknown {
     return data.version === 2 ? data.equipment ?? {} : {};
   } catch {
     return {};
+  }
+}
+
+export function readSavedHotbar(): unknown {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) {
+      return [];
+    }
+    const data = JSON.parse(raw) as Partial<SaveData>;
+    return data.version === 2 ? data.hotbar ?? [] : [];
+  } catch {
+    return [];
   }
 }
 

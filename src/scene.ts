@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { buildField } from "./field.ts";
 import { addSkillXp, createGameState, totalLevel, xpProgress, type SkillId } from "./game-state.ts";
-import { loadGame, readSavedEquipment, readSavedInventory, saveGame } from "./save.ts";
+import { loadGame, readSavedEquipment, readSavedHotbar, readSavedInventory, saveGame } from "./save.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import { InteractRegistry, makeHoverRing, type Interactable } from "./interact.ts";
 import { WalkGrid } from "./pathfinding.ts";
@@ -21,7 +21,7 @@ import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
-import { EQUIP_SLOTS, equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
+import { equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
 import type { EquipSlot } from "./inventory.ts";
 
 const YAW = Math.PI / 4;
@@ -497,11 +497,13 @@ export function startGame(root: HTMLElement): void {
     }
   });
   let bindItemTips: (() => void) | null = null;
+  let renderItemBar: (() => void) | null = null;
   const renderInventory = (): void => {
     invPanel.innerHTML = `<h2>Inventory</h2><div class="inv-grid">${inventory.slots
       .map((slot) => `<div class="inv-slot"${slot ? ` data-item="${slot.id}" data-count="${slot.count}"` : ""}>${slot ? `${iconImg(slot.id, 26)}<span>${slot.count}</span>` : ""}</div>`)
       .join("")}</div><div class="inv-gold">${iconImg("gold", 18)} ${inventory.gold}</div>`;
     bindItemTips?.();
+    renderItemBar?.();
   };
   renderInventory();
   const tips = createTooltips(root);
@@ -555,11 +557,13 @@ export function startGame(root: HTMLElement): void {
     boomTo.set(x, 0.8, z);
     boom.visible = true;
   };
+  const gearSlot = (id: EquipSlot): string => {
+    const worn = equipment[id];
+    return `<button class="gear-slot slot-${id}" data-slot="${id}" type="button">${worn ? iconImg(worn.id, 28) : ""}</button>`;
+  };
   const renderGear = (): void => {
     const totals = equipmentTotals(equipment);
-    gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-stats">Damage ${5 + totals.damage} · Defense ${totals.defense}<br>HP ${state.maxHp} · MP ${state.maxMp}</div><div class="gear-grid">${EQUIP_SLOTS.map(
-      (slot) => `<button class="gear-slot" data-slot="${slot.id}" type="button"><span>${slot.label}</span>${equipment[slot.id] ? `${iconImg(equipment[slot.id]!.id, 22)} ${ITEMS[equipment[slot.id]!.id].name}` : "Empty"}</button>`,
-    ).join("")}</div>`;
+    gearPanel.innerHTML = `<h2>Equipment</h2><div class="gear-layout"><div class="gear-doll"><div class="gear-body"></div>${gearSlot("helmet")}${gearSlot("necklace")}${gearSlot("cape")}${gearSlot("chest")}${gearSlot("weapon")}${gearSlot("shield")}${gearSlot("gloves")}${gearSlot("bracers")}${gearSlot("legs")}${gearSlot("boots")}${gearSlot("ammo")}</div><div class="gear-stats">Damage ${5 + totals.damage}<br>Defense ${totals.defense}<br>HP ${state.maxHp}<br>MP ${state.maxMp}</div></div><div class="gear-tools">${gearSlot("axe")}${gearSlot("pickaxe")}${gearSlot("rod")}</div>`;
     bindItemTips?.();
   };
   const syncGear = (): void => {
@@ -616,6 +620,78 @@ export function startGame(root: HTMLElement): void {
   const buffIcon = document.createElement("div");
   buffIcon.className = "buff-icon hidden";
   root.appendChild(buffIcon);
+  const savedBar = readSavedHotbar();
+  const itemBar: Array<ItemId | null> = [0, 1, 2, 3].map((index) => {
+    const value = Array.isArray(savedBar) ? savedBar[index] : null;
+    return typeof value === "string" && value in ITEMS ? (value as ItemId) : null;
+  });
+  let assignSlot: number | null = null;
+  const itemHotbar = document.createElement("div");
+  itemHotbar.className = "item-hotbar";
+  root.appendChild(itemHotbar);
+  renderItemBar = (): void => {
+    itemHotbar.innerHTML = itemBar
+      .map((id, index) => {
+        const count = id ? inventory.count(id) : 0;
+        return `<button class="item-slot${count <= 0 ? " empty" : ""}${assignSlot === index ? " armed" : ""}" data-item-slot="${index}" type="button"><b>${index + 5}</b>${id ? iconImg(id, 28) : ""}<span>${id ? count : ""}</span></button>`;
+      })
+      .join("");
+  };
+  const useItemId = (id: ItemId): void => {
+    const def = ITEMS[id];
+    const now = clock.elapsedTime;
+    if (inventory.count(id) <= 0) {
+      return;
+    }
+    if (def.type === "potion" && (def.instantHeal || def.manaHeal)) {
+      if (now < potionReady) {
+        return;
+      }
+      inventory.remove(id, 1);
+      if (def.instantHeal) {
+        state.hp = Math.min(state.maxHp, state.hp + def.instantHeal);
+        floatText(`+${def.instantHeal}`, "heal", player.position.x, player.position.z);
+      }
+      if (def.manaHeal) {
+        state.mp = Math.min(state.maxMp, state.mp + def.manaHeal);
+        floatText(`+${def.manaHeal} MP`, "heal", player.position.x, player.position.z);
+      }
+      potionReady = now + 1;
+      renderInventory();
+      renderItemBar();
+      return;
+    }
+    if (def.type === "food" && def.healTicks && def.healPerTick) {
+      inventory.remove(id, 1);
+      foodTicks = def.healTicks;
+      foodHeal = def.healPerTick;
+      foodReady = now;
+      if (def.buff && def.buffSeconds) {
+        buffName = def.buff;
+        buffUntil = now + def.buffSeconds;
+      }
+      renderInventory();
+      renderItemBar();
+    }
+  };
+  renderItemBar();
+  itemHotbar.addEventListener("click", (event) => {
+    const button = (event.target as HTMLElement).closest("[data-item-slot]");
+    if (!(button instanceof HTMLElement)) {
+      return;
+    }
+    const index = Number(button.dataset.itemSlot);
+    if (!invPanel.classList.contains("hidden")) {
+      assignSlot = index;
+      renderItemBar();
+      showMessage(`Assign slot ${index + 5}`);
+      return;
+    }
+    const id = itemBar[index];
+    if (id) {
+      useItemId(id);
+    }
+  });
 
   invPanel.addEventListener("click", (event) => {
     const slotEl = (event.target as HTMLElement).closest(".inv-slot");
@@ -629,6 +705,12 @@ export function startGame(root: HTMLElement): void {
     }
     const def = ITEMS[slot.id];
     const now = clock.elapsedTime;
+    if (assignSlot !== null && (def.type === "food" || def.type === "potion")) {
+      itemBar[assignSlot] = slot.id;
+      assignSlot = null;
+      renderItemBar();
+      return;
+    }
     if (def.type === "equipment" && def.slot) {
       equipFromInventory(index);
       return;
@@ -1089,6 +1171,12 @@ export function startGame(root: HTMLElement): void {
     if (event.code === "Digit2") handleSkill(2);
     if (event.code === "Digit3") handleSkill(3);
     if (event.code === "Digit4") handleSkill(4);
+    if (event.code === "Digit5" || event.code === "Digit6" || event.code === "Digit7" || event.code === "Digit8") {
+      const id = itemBar[Number(event.code.slice(-1)) - 5];
+      if (id) {
+        useItemId(id);
+      }
+    }
     pressed.add(event.code);
     syncKeys();
   });
@@ -1331,7 +1419,7 @@ export function startGame(root: HTMLElement): void {
     }
     ui.refreshSkills(state);
     if (Math.floor(time) !== Math.floor(time - rawDt)) {
-      saveGame(state, inventory.slots, equipment);
+      saveGame(state, inventory.slots, equipment, itemBar);
     }
     ui.update(player.position.x, player.position.z, {
       hp: state.hp,

@@ -836,11 +836,47 @@ canvas.cursor-armed {
   padding: 4px 10px;
 }
 
+.item-hotbar {
+  position: absolute;
+  left: calc(50% + 132px);
+  bottom: 52px;
+  display: flex;
+  gap: 6px;
+}
+
+.item-slot {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  border: 2px solid #e2c48a;
+  background: rgba(42, 33, 24, 0.78);
+  position: relative;
+  pointer-events: auto;
+}
+
+.item-slot.empty {
+  opacity: 0.45;
+}
+
+.item-slot.armed {
+  outline: 2px solid #f0c14a;
+}
+
+.item-slot b,
+.item-slot span {
+  position: absolute;
+  font-size: 10px;
+  color: #fff8e8;
+}
+
+.item-slot b { left: 3px; top: 1px; }
+.item-slot span { right: 3px; bottom: 1px; }
+
 .gear-panel {
   position: absolute;
   left: 16px;
   bottom: 156px;
-  width: 280px;
+  width: 320px;
   padding: 10px;
   background: var(--paper);
   border: 2px solid #e2c48a;
@@ -857,21 +893,59 @@ canvas.cursor-armed {
   margin-bottom: 8px;
 }
 
-.gear-grid {
+.gear-layout {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  grid-template-columns: 1fr 72px;
+  gap: 8px;
 }
 
-.gear-slot {
-  text-align: left;
-  font-size: 11px;
-  padding: 4px 6px;
+.gear-doll {
+  position: relative;
+  height: 250px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 10px;
 }
 
-.gear-slot span {
-  display: block;
-  opacity: 0.7;
+.gear-body {
+  position: absolute;
+  left: 50%;
+  top: 28px;
+  width: 54px;
+  height: 150px;
+  transform: translateX(-50%);
+  background: #c4a484;
+  border-radius: 28px 28px 18px 18px;
+  box-shadow: 0 78px 0 -8px #c4a484;
+}
+
+.gear-doll .gear-slot,
+.gear-tools .gear-slot {
+  position: absolute;
+  width: 36px;
+  height: 36px;
+  padding: 2px;
+}
+
+.slot-helmet { left: 50%; top: 4px; transform: translateX(-50%); }
+.slot-necklace { left: 50%; top: 44px; transform: translateX(-50%); }
+.slot-cape { left: 18px; top: 78px; }
+.slot-chest { left: 50%; top: 84px; transform: translateX(-50%); }
+.slot-weapon { left: 8px; top: 118px; }
+.slot-shield { right: 8px; top: 118px; }
+.slot-gloves { left: 18px; top: 158px; }
+.slot-bracers { right: 18px; top: 158px; }
+.slot-legs { left: 50%; top: 168px; transform: translateX(-50%); }
+.slot-boots { left: 50%; top: 208px; transform: translateX(-50%); }
+.slot-ammo { right: 8px; top: 200px; }
+
+.gear-tools {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.gear-tools .gear-slot {
+  position: relative;
 }
 
 .shop-panel {
