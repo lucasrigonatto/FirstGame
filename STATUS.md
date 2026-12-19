@@ -4,48 +4,44 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 7 in progress — Parts A through C done**
+**Phase 7 in progress — Parts A through D done**
 
 No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
 - Part A `6b3e177`: town plaza draws 861 -> 333, FPS 102 -> 148.
-- Part B `33d8eb8`: curved river, bridge at the bend, ford kept, fishing spots moved into the water.
-- Part C: wolves leash about 25 units from the den, return home, and heal. Outside the chamber only the nearest or provoked wolf aggros. Inside the chamber the grey pack aggros. The Alpha stays in the back chamber. Grey Wolf bite is 3, Alpha bite is 6. Bones and tracks get denser toward the den.
+- Part B `33d8eb8`: curved river and rebuilt crossing.
+- Part C `1989bd1`: wolf leash, one-by-one pull outside, pack aggro inside the den.
+- Part D: kills drop ground loot with an icon and name. Gold auto-picks within 1.5 units. Other loot is click-to-walk. Drops despawn after 60s with a blink. Full inventory leaves the drop on the ground. Drop tables live in `src/loot.ts`.
 
 ## Part commits
 
 - Phase 7 A `6b3e177`
 - Phase 7 B `33d8eb8`
-- Phase 7 C this commit
-
-## Performance
-
-- Town plaza after Part A: FPS 148, draws 333.
-- Cave sample during Part C: draws 149 at spawn.
+- Phase 7 C `1989bd1`
+- Phase 7 D this commit
 
 ## Acceptance notes
 
-- At the den mouth, only `wolf-0` left the cave. The other grey wolves stayed near home.
-- Killed that pulled wolf outside. Gold rose from 53 to 59.
-- Entered the chamber at 8, 196. All six grey wolves stacked on the hero. Alpha stayed at 8, 218.
-- Ran out to z 176. Wolves returned toward their home spots.
-- After the pulled wolf died, the next nearest wolf walked out. That is still one-at-a-time aggro.
+- Murklet kill left a `3 Gold` pile. Walking onto it raised gold from 62 to 65.
+- Alpha Wolf kill dropped 12 gold and `2 Wolf Pelt`. Gold auto-picked from 65 to 77. The pelt pile stayed until clicked, then pelts became 2.
+- Sold one Wolf Pelt to Lila. Gold rose from 89 to 96. One pelt remained.
 
 ## Not verified in a real browser
 
-- A fresh level 1-3 hero with only starter gear was not used for the wolf fight. The live save was level 20+.
-- Parts D through H are not started.
+- Inventory-full pickup was not forced.
+- The 60s despawn blink was not watched to the end.
+- Parts E through H are not started.
 
 ## Known bugs / limits
 
-- Standing at the den mouth after a kill can pull the next nearest wolf.
+- After a pulled wolf dies, the next nearest wolf can walk out.
 - No quests.
 
 ## Questions for Appa
 
-- After a pulled wolf dies, should the next nearest wolf stay inside unless the hero steps closer?
+- Should Lila be the only buyer for Wolf Pelt, or should Pim buy it too?
 
 ## Notes for Appa
 

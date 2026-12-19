@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export type InteractKind = "hostile" | "npc" | "node";
+export type InteractKind = "hostile" | "npc" | "node" | "loot";
 
 export type Interactable = {
   id: string;
@@ -26,6 +26,10 @@ export class InteractRegistry {
 
   get(id: string): Interactable | undefined {
     return this.items.get(id);
+  }
+
+  remove(id: string): void {
+    this.items.delete(id);
   }
 
   all(): Interactable[] {

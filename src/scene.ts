@@ -24,6 +24,7 @@ import { createSky } from "./polish.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
 import { distToRiver } from "./river.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
+import { createLootField } from "./loot.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
 import { equipmentTotals, readEquipment, type Equipment } from "./equipment.ts";
 import type { EquipSlot } from "./inventory.ts";
@@ -67,6 +68,9 @@ type DebugApi = {
   treesInWater: () => number;
     fishing: () => boolean;
     wolves: () => Array<{ id: string; name: string; x: number; z: number; hp: number; alive: boolean }>;
+    loot: () => Array<{ id: string; name: string; x: number; z: number; gold: number; item: string | null; count: number }>;
+    clickLoot: (id: string) => void;
+    pelts: () => number;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -774,6 +778,8 @@ export function startGame(root: HTMLElement): void {
   });
 
   const registry = new InteractRegistry();
+  const lootField = createLootField(registry);
+  scene.add(lootField.root);
   for (const npc of town.npcs) {
     registry.add({
       id: npc.id,
@@ -889,6 +895,7 @@ export function startGame(root: HTMLElement): void {
   let pendingNpc: Interactable | null = null;
   let pendingSkill: number | null = null;
   let pendingNode: GatherNode | null = null;
+  let pendingLoot: string | null = null;
   let activeNode: GatherNode | null = null;
   let gatherReady = 0;
   let fishWait = 0;
@@ -1015,13 +1022,7 @@ export function startGame(root: HTMLElement): void {
     if (!enemy) {
       return;
     }
-    const wolf = enemy.name.includes("Wolf");
-    const goldDrop = enemy.name === "Alpha Wolf" ? 12 : wolf ? 6 : 3;
-    state.gold += goldDrop;
-    inventory.addGold(goldDrop);
-    if (wolf) {
-      inventory.add("wolf-pelt", enemy.name === "Alpha Wolf" ? 2 : 1);
-    }
+    lootField.spawnFromKill(enemy.name, enemy.group.position.x, enemy.group.position.z, clock.elapsedTime);
     if (slot === 1 && equipment.weapon?.id === "wooden-boomerang") {
       addSkillXp(state, "hunter", 10);
       addSkillXp(state, "warrior", 4);
@@ -1035,10 +1036,7 @@ export function startGame(root: HTMLElement): void {
     } else if (slot === 4) {
       addSkillXp(state, "druid", 12);
     }
-    floatText(`+${goldDrop} gold`, "gold", enemy.group.position.x, enemy.group.position.z);
-    if (wolf) {
-      floatText(enemy.name === "Alpha Wolf" ? "+2 Wolf Pelt" : "+1 Wolf Pelt", "loot", enemy.group.position.x, enemy.group.position.z);
-    }
+    floatText("Loot dropped", "loot", enemy.group.position.x, enemy.group.position.z);
     levelBanner.textContent = `Total level ${totalLevel(state)}`;
     levelBanner.classList.add("visible");
     window.setTimeout(() => levelBanner.classList.remove("visible"), 1200);
@@ -1167,12 +1165,48 @@ export function startGame(root: HTMLElement): void {
       pathToInteractable(item, node.kind.startsWith("fish") ? 4.4 : 2.2);
       return;
     }
+    if (item.kind === "loot") {
+      pendingNpc = null;
+      pendingLoot = item.id;
+      pathToInteractable(item, 1.6);
+      tryPickupLoot(item.id);
+      return;
+    }
     if (item.kind === "hostile") {
       pendingNpc = null;
       selectTarget(item);
       autoAttack = true;
       pathToInteractable(item, equipment.weapon?.id === "wooden-boomerang" ? 7 : 2.4);
     }
+  };
+
+  const tryPickupLoot = (id: string): boolean => {
+    const drop = lootField.get(id);
+    if (!drop) {
+      pendingLoot = null;
+      return false;
+    }
+    if (Math.hypot(player.position.x - drop.x, player.position.z - drop.z) > 1.8) {
+      return false;
+    }
+    if (drop.gold > 0) {
+      state.gold += drop.gold;
+      inventory.addGold(drop.gold);
+      floatText(`+${drop.gold} gold`, "gold", drop.x, drop.z);
+      lootField.remove(id);
+      pendingLoot = null;
+      renderInventory();
+      return true;
+    }
+    if (drop.item && inventory.add(drop.item, drop.count)) {
+      floatText(`+${drop.count} ${drop.name}`, "loot", drop.x, drop.z);
+      lootField.remove(id);
+      pendingLoot = null;
+      renderInventory();
+      return true;
+    }
+    showMessage("Inventory full");
+    return false;
   };
 
   window.addEventListener("keydown", (event) => {
@@ -1230,7 +1264,7 @@ export function startGame(root: HTMLElement): void {
 
   renderer.domElement.addEventListener("pointermove", (event) => {
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot, lootField.root]);
     if (!picked) {
       hoverRing.visible = false;
       hoverTip.classList.add("hidden");
@@ -1261,7 +1295,7 @@ export function startGame(root: HTMLElement): void {
       return;
     }
     setPointerFromEvent(event);
-    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot]);
+    const picked = registry.pick(raycaster, [town.group, field.group, enemyRoot, nodeRoot, lootField.root]);
     if (picked) {
       handleInteract(picked);
       return;
@@ -1273,6 +1307,7 @@ export function startGame(root: HTMLElement): void {
       autoAttack = false;
       activeNode = null;
       pendingNode = null;
+      pendingLoot = null;
       fishingRig.hide();
       player.setFishing(false);
       player.setGatherTool(null);
@@ -1326,6 +1361,7 @@ export function startGame(root: HTMLElement): void {
     clickWorld: (x, z) => {
       activeNode = null;
       pendingNode = null;
+      pendingLoot = null;
       fishingRig.hide();
       player.setFishing(false);
       player.setGatherTool(null);
@@ -1372,6 +1408,22 @@ export function startGame(root: HTMLElement): void {
     },
     treesInWater: () => nodes.filter((node) => node.kind === "tree" && (distToRiver(node.x, node.z) < 4.2 || Math.hypot(node.x - 16.5, node.z - 64) < 6.1)).length,
     fishing: () => fishingRig.active(),
+    loot: () => lootField.list().map((drop) => ({
+      id: drop.id,
+      name: drop.name,
+      x: drop.x,
+      z: drop.z,
+      gold: drop.gold,
+      item: drop.item,
+      count: drop.count,
+    })),
+    clickLoot: (id) => {
+      const item = registry.get(id);
+      if (item) {
+        handleInteract(item);
+      }
+    },
+    pelts: () => inventory.count("wolf-pelt"),
     wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
@@ -1547,6 +1599,16 @@ export function startGame(root: HTMLElement): void {
       invPanel.classList.remove("hidden");
       refreshCraftPanel();
       pendingNode = null;
+    }
+
+    lootField.update(time, player.position.x, player.position.z, (amount) => {
+      state.gold += amount;
+      inventory.addGold(amount);
+      floatText(`+${amount} gold`, "gold", player.position.x, player.position.z);
+      renderInventory();
+    });
+    if (pendingLoot) {
+      tryPickupLoot(pendingLoot);
     }
 
     if (craftQueue.length > 0 && craftLeft > 0) {

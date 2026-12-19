@@ -123,6 +123,36 @@ canvas.cursor-armed {
   background: rgba(28, 92, 64, 0.86);
 }
 
+.loot-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(32, 24, 16, 0.78);
+  color: #fff8e8;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.loot-tag img {
+  width: 16px;
+  height: 16px;
+}
+
+.loot-gold {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #e0b13a;
+  color: #3a2a10;
+  font-size: 10px;
+}
+
 .nametag-level {
   padding: 1px 6px;
   border-radius: 999px;

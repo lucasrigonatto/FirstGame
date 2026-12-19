@@ -71,6 +71,9 @@ export function worldTooltip(kind: string, name: string, extra = ""): string {
   if (kind === "npc") {
     return `<strong>${name}</strong><p>${extra || "Click to talk."}</p>`;
   }
+  if (kind === "loot") {
+    return `<strong>${name}</strong><p>Click to pick up.</p>`;
+  }
   return `<strong>${name}</strong><p>${extra || "Click to gather."}</p>`;
 }
 
