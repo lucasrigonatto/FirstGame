@@ -1,0 +1,346 @@
+import * as THREE from "three";
+import { createNpc, npcObstacle, TOWN_NPCS } from "./npc.ts";
+import {
+  makeCobbleTexture,
+  makePlasterTexture,
+  makeStripeTexture,
+} from "./textures.ts";
+import {
+  GATE_HALF_WIDTH,
+  GATE_Z,
+  TOWN_HALF,
+  type Obstacle,
+  type WorldBuild,
+} from "./world.ts";
+
+function std(color: number, roughness = 0.7, metalness = 0.04): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+}
+
+function box(
+  w: number,
+  h: number,
+  d: number,
+  material: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function pitchedRoof(
+  width: number,
+  depth: number,
+  height: number,
+  color: number,
+): THREE.Mesh {
+  const shape = new THREE.Shape();
+  shape.moveTo(-width / 2, 0);
+  shape.lineTo(width / 2, 0);
+  shape.lineTo(0, height);
+  shape.closePath();
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: false,
+  });
+  geometry.translate(0, 0, -depth / 2);
+  const mesh = new THREE.Mesh(geometry, std(color, 0.68));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function addAabb(
+  obstacles: Obstacle[],
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+): void {
+  obstacles.push({
+    kind: "aabb",
+    minX: x - w / 2,
+    maxX: x + w / 2,
+    minZ: z - d / 2,
+    maxZ: z + d / 2,
+  });
+}
+
+function makeBuilding(
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  wallH: number,
+  wallColor: number,
+  roofColor: number,
+): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const plaster = new THREE.MeshStandardMaterial({
+    map: makePlasterTexture("#f0dcb8", "#c9a57a"),
+    color: wallColor,
+    roughness: 0.82,
+  });
+  group.add(box(w, wallH, d, plaster, 0, wallH / 2, 0));
+  const roof = pitchedRoof(w + 0.8, d + 0.8, 2.1, roofColor);
+  roof.position.y = wallH;
+  group.add(roof);
+  group.add(box(0.9, 1.6, 0.12, std(0x6a3d24), 0, 0.8, d / 2 + 0.02));
+  group.add(box(0.7, 0.7, 0.08, std(0x8fd4f0, 0.2), -w * 0.28, 1.7, d / 2 + 0.03));
+  group.add(box(0.7, 0.7, 0.08, std(0x8fd4f0, 0.2), w * 0.28, 1.7, d / 2 + 0.03));
+  return group;
+}
+
+function makeStall(
+  x: number,
+  z: number,
+  stripeA: string,
+  stripeB: string,
+): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  const wood = std(0x8a5a32);
+  group.add(box(3.4, 0.9, 1.6, wood, 0, 0.45, 0));
+  group.add(box(0.12, 2.2, 0.12, wood, -1.5, 1.1, -0.7));
+  group.add(box(0.12, 2.2, 0.12, wood, 1.5, 1.1, -0.7));
+  group.add(box(0.12, 2.2, 0.12, wood, -1.5, 1.1, 0.7));
+  group.add(box(0.12, 2.2, 0.12, wood, 1.5, 1.1, 0.7));
+  const awning = new THREE.Mesh(
+    new THREE.BoxGeometry(3.8, 0.08, 2.2),
+    new THREE.MeshStandardMaterial({
+      map: makeStripeTexture(stripeA, stripeB),
+      roughness: 0.7,
+    }),
+  );
+  awning.position.set(0, 2.25, 0);
+  awning.rotation.x = -0.12;
+  awning.castShadow = true;
+  group.add(awning);
+  group.add(box(0.4, 0.35, 0.4, std(0xd94b4b), -0.8, 1.08, 0.2));
+  group.add(box(0.35, 0.45, 0.35, std(0x3f9b4a), 0.2, 1.12, -0.15));
+  group.add(box(0.5, 0.28, 0.4, std(0xe0b13a), 0.9, 1.04, 0.15));
+  return group;
+}
+
+function makeFountain(): { group: THREE.Group; update: (time: number) => void } {
+  const group = new THREE.Group();
+  const stone = std(0xcfc3b0, 0.78);
+  const basin = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.5, 0.55, 24), stone);
+  basin.position.y = 0.28;
+  basin.castShadow = true;
+  basin.receiveShadow = true;
+  const water = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.05, 2.05, 0.12, 24),
+    new THREE.MeshStandardMaterial({
+      color: 0x4eb4e6,
+      roughness: 0.18,
+      metalness: 0.12,
+      transparent: true,
+      opacity: 0.86,
+    }),
+  );
+  water.position.y = 0.5;
+  const column = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 1.6, 12), stone);
+  column.position.y = 1.2;
+  column.castShadow = true;
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 0.22, 16), stone);
+  bowl.position.y = 2.05;
+  group.add(basin, water, column, bowl);
+
+  const drops: THREE.Mesh[] = [];
+  for (let i = 0; i < 10; i += 1) {
+    const drop = new THREE.Mesh(
+      new THREE.SphereGeometry(0.07, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xbfe9ff,
+        transparent: true,
+        opacity: 0.8,
+      }),
+    );
+    group.add(drop);
+    drops.push(drop);
+  }
+
+  return {
+    group,
+    update: (time: number) => {
+      water.rotation.y = time * 0.25;
+      drops.forEach((drop, i) => {
+        const t = (time * 0.8 + i * 0.17) % 1;
+        const angle = i * 0.9;
+        drop.position.set(Math.cos(angle) * 0.35, 2.15 - t * 1.5, Math.sin(angle) * 0.35);
+        drop.scale.setScalar(1 - t * 0.4);
+      });
+    },
+  };
+}
+
+function makeForge(): { group: THREE.Group; update: (time: number, dt: number) => void } {
+  const group = makeBuilding(12.4, -7.2, 7.2, 6.2, 3.1, 0xffffff, 0x5a463c);
+  const chimney = box(0.8, 2.4, 0.8, std(0x6d6258), 2.2, 4.6, -1.6);
+  group.add(chimney);
+  const fire = new THREE.PointLight(0xff8a3a, 8, 10, 2);
+  fire.position.set(0.2, 1.3, 1.6);
+  group.add(fire);
+  const glow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.28, 10, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xffb347,
+      emissive: 0xff6a1a,
+      emissiveIntensity: 1.4,
+    }),
+  );
+  glow.position.set(0.2, 0.7, 1.5);
+  group.add(glow);
+  group.add(box(1.1, 0.45, 0.5, std(0x4a4a4e, 0.4, 0.5), -1.4, 0.55, 1.7));
+
+  const smoke: THREE.Mesh[] = [];
+  for (let i = 0; i < 14; i += 1) {
+    const puff = new THREE.Mesh(
+      new THREE.SphereGeometry(0.34, 8, 8),
+      new THREE.MeshStandardMaterial({
+        color: 0xd9d3cc,
+        transparent: true,
+        opacity: 0.55,
+        depthWrite: false,
+      }),
+    );
+    group.add(puff);
+    smoke.push(puff);
+  }
+
+  return {
+    group,
+    update: (time: number) => {
+      glow.scale.setScalar(1 + Math.sin(time * 9) * 0.08);
+      fire.intensity = 7 + Math.sin(time * 11) * 1.6;
+      smoke.forEach((puff, i) => {
+        const t = (time * 0.35 + i / smoke.length) % 1;
+        puff.position.set(2.2 + Math.sin(time + i) * 0.15, 5.6 + t * 3.2, -1.6);
+        puff.scale.setScalar(0.7 + t * 1.6);
+        const material = puff.material as THREE.MeshStandardMaterial;
+        material.opacity = 0.62 * (1 - t);
+      });
+    },
+  };
+}
+
+function makeWalls(obstacles: Obstacle[]): THREE.Group {
+  const group = new THREE.Group();
+  const stone = std(0xb7aa98, 0.86);
+  const wallH = 2.4;
+  const thick = 0.7;
+  const half = TOWN_HALF;
+
+  const segments: Array<[number, number, number, number]> = [
+    [0, -half, half * 2 + thick, thick],
+    [-half, 0, thick, half * 2 + thick],
+    [half, 0, thick, half * 2 + thick],
+    [-(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],
+    [(half + GATE_HALF_WIDTH) / 2, GATE_Z, half - GATE_HALF_WIDTH, thick],
+  ];
+
+  for (const [x, z, w, d] of segments) {
+    group.add(box(w, wallH, d, stone, x, wallH / 2, z));
+    addAabb(obstacles, x, z, w, d);
+  }
+
+  group.add(box(1.4, 3.6, 1.4, stone, -GATE_HALF_WIDTH - 0.4, 1.8, GATE_Z));
+  group.add(box(1.4, 3.6, 1.4, stone, GATE_HALF_WIDTH + 0.4, 1.8, GATE_Z));
+  addAabb(obstacles, -GATE_HALF_WIDTH - 0.4, GATE_Z, 1.4, 1.4);
+  addAabb(obstacles, GATE_HALF_WIDTH + 0.4, GATE_Z, 1.4, 1.4);
+  return group;
+}
+
+function makeLantern(x: number, z: number): THREE.Group {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.add(box(0.12, 2.2, 0.12, std(0x4a3424), 0, 1.1, 0));
+  const lamp = new THREE.Mesh(
+    new THREE.SphereGeometry(0.16, 10, 10),
+    new THREE.MeshStandardMaterial({
+      color: 0xffe2a1,
+      emissive: 0xffc56a,
+      emissiveIntensity: 1.1,
+    }),
+  );
+  lamp.position.y = 2.25;
+  const light = new THREE.PointLight(0xffc56a, 3.2, 8, 2);
+  light.position.y = 2.25;
+  group.add(lamp, light);
+  return group;
+}
+
+export function buildTown(): WorldBuild {
+  const group = new THREE.Group();
+  const obstacles: Obstacle[] = [];
+  const updaters: Array<(time: number, dt: number) => void> = [];
+
+  const cobble = new THREE.Mesh(
+    new THREE.CircleGeometry(TOWN_HALF - 0.4, 48),
+    new THREE.MeshStandardMaterial({
+      map: makeCobbleTexture(),
+      roughness: 0.9,
+    }),
+  );
+  cobble.rotation.x = -Math.PI / 2;
+  cobble.position.y = 0.02;
+  cobble.receiveShadow = true;
+  const cobbleMap = (cobble.material as THREE.MeshStandardMaterial).map;
+  if (cobbleMap) {
+    cobbleMap.repeat.set(8, 8);
+  }
+  group.add(cobble);
+
+  group.add(makeWalls(obstacles));
+  group.add(makeBuilding(-13.2, -8.4, 8.2, 6.6, 3.4, 0xffffff, 0xc44536));
+  addAabb(obstacles, -13.2, -8.4, 8.2, 6.6);
+
+  const forge = makeForge();
+  group.add(forge.group);
+  addAabb(obstacles, 12.4, -7.2, 7.2, 6.2);
+  updaters.push(forge.update);
+
+  group.add(makeStall(-5.2, -13.2, "#d64545", "#f4e3c1"));
+  group.add(makeStall(5.4, -13.2, "#2f6fbf", "#f4e3c1"));
+  addAabb(obstacles, -5.2, -13.2, 3.4, 1.6);
+  addAabb(obstacles, 5.4, -13.2, 3.4, 1.6);
+
+  const fountain = makeFountain();
+  group.add(fountain.group);
+  obstacles.push({ kind: "circle", x: 0, z: 0, r: 2.55 });
+  updaters.push((time) => fountain.update(time));
+
+  group.add(makeLantern(-8, 8));
+  group.add(makeLantern(8, 8));
+  group.add(makeLantern(-8, -2));
+  group.add(makeLantern(8, -2));
+
+  const npcs = TOWN_NPCS.map((def) => {
+    const npc = createNpc(def);
+    group.add(npc.group);
+    obstacles.push(npcObstacle(def));
+    updaters.push((time) => npc.update(time));
+    return npc;
+  });
+  void npcs;
+
+  const innSign = box(1.8, 0.5, 0.08, std(0xf0c14a), -13.2, 2.6, -5.05);
+  group.add(innSign);
+
+  return {
+    group,
+    obstacles,
+    update: (time, dt) => {
+      for (const update of updaters) {
+        update(time, dt);
+      }
+    },
+  };
+}
