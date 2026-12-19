@@ -4,34 +4,31 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 3 Part C — combat minimum**
+**Phase 3 Part D — HUD rework**
 
-Parts D-H are not started yet.
+Parts E-H are not started yet.
 
 ## What was just done
 
-- Six Murklets spawn in the south field.
-- They hop, wander, aggro inside radius 7, chase, and bump for 4 damage on a 1s cooldown.
-- Clicking a Murklet paths into range and auto-attacks until it dies, or until the player walks away.
-- Power Slash, Flame Ritual, Ember Dart, and Binding Roots can be cast with the Part A targeting rules.
-- Kills grant gold and XP. Player death respawns by the fountain with full HP/MP.
-- Level-up shows a banner.
+- Removed the corner HP/MP orbs.
+- Added a bottom-left vitals panel with portrait, name, total level, HP, MP, and a thin XP bar.
+- Bars lerp toward the current values. Damage flashes the panel. Low HP pulses.
+- Hotbar stays bottom-center with cooldown sweep, mana dim, and armed glow.
+- Minimap and target frame stay in place.
 
 ## What is next
 
-Part D: HUD rework.
+Part E: skills 1-999 and local save.
 
 ## Known bugs / limits
 
-- Skill XP is tracked in memory and will move into the Part E skill list.
-- HUD still uses the Phase 2 orbs until Part D.
+- Skills panel still shows the temporary 5-skill list until Part E.
 - Gathering, inventory, food, and save are not in yet.
 
 ## Questions for Appa
 
-- None for Part C.
+- None for Part D.
 
 ## Notes for Appa
 
-- First hostile is the Murklet.
-- No quests.
+- Game language is English only.

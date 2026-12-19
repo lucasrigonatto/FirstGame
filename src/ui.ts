@@ -2,7 +2,6 @@ import { TOWN_NPCS } from "./npc.ts";
 import type { GameState } from "./game-state.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
-  GATE_HALF_WIDTH,
   GATE_Z,
   TOWN_HALF,
   WORLD_BOUNDS,
@@ -14,12 +13,25 @@ export type TargetView = {
   maxHp?: number;
 } | null;
 
+export type HudState = {
+  hp: number;
+  maxHp: number;
+  mp: number;
+  maxMp: number;
+  gold: number;
+  totalLevel: number;
+  xpRatio: number;
+  cooldowns: number[];
+  mana: number;
+};
+
 export type UiHandle = {
-  update: (playerX: number, playerZ: number) => void;
+  update: (playerX: number, playerZ: number, hud?: HudState) => void;
   toggleSkills: () => void;
   setTarget: (target: TargetView) => void;
   setArmedSlot: (slot: number | null) => void;
   onSkillClick: (handler: (slot: number) => void) => void;
+  flashDamage: () => void;
 };
 
 export function createUi(root: HTMLElement, state: GameState): UiHandle {
@@ -32,30 +44,34 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     </div>
     <div class="hud-help">
       WASD or click the ground to walk<br />
-      Mouse wheel to zoom · K opens skills
+      Mouse wheel to zoom · K skills · I inventory
     </div>
     <div class="target-frame hidden">
       <strong class="target-name"></strong>
       <div class="target-hp hidden"><div class="target-hp-fill"></div><span></span></div>
     </div>
-    <div class="orb orb-hp"><span>HP</span><strong>${state.hp}/${state.maxHp}</strong></div>
-    <div class="orb orb-mp"><span>MP</span><strong>${state.mp}/${state.maxMp}</strong></div>
-    <div class="xp-wrap">
-      <div class="xp-label">Lv ${state.level} · ${state.gold} gold</div>
-      <div class="xp-bar"><div class="xp-fill" style="width:${(state.xp / state.xpToNext) * 100}%"></div></div>
+    <div class="vitals">
+      <div class="portrait">Y</div>
+      <div class="vitals-body">
+        <div class="vitals-name">You · Lv ${state.level}</div>
+        <div class="bar hp-bar"><div class="bar-fill"></div><span></span></div>
+        <div class="bar mp-bar"><div class="bar-fill"></div><span></span></div>
+        <div class="bar xp-thin"><div class="bar-fill"></div></div>
+      </div>
     </div>
     <div class="hotbar">
       ${HOTBAR_SKILLS.map(
         (skill) => `
         <button class="hotbar-slot" data-slot="${skill.slot}" type="button">
           <b>${skill.slot}</b>
-          <i class="icon-slash"></i>
+          <i class="cd-sweep"></i>
           <em>${skill.name}</em>
         </button>`,
       ).join("")}
     </div>
     <div class="skills-panel hidden">
       <h2>Skills</h2>
+      <div class="skills-total"></div>
       <div class="skills-grid"></div>
     </div>
     <canvas class="minimap" width="168" height="168"></canvas>
@@ -67,11 +83,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     for (const skill of state.skills) {
       const card = document.createElement("div");
       card.className = "skill-card";
-      card.innerHTML = `
-        <strong>${skill.name}</strong>
-        <span>Lv ${skill.level}</span>
-        <div class="skill-bar"><div style="width:${(skill.xp / skill.xpToNext) * 100}%"></div></div>
-      `;
+      card.innerHTML = `<strong>${skill.name}</strong><span>Lv ${skill.level}</span><div class="skill-bar"><div style="width:0%"></div></div>`;
       grid.appendChild(card);
     }
   }
@@ -82,15 +94,23 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
   const targetHp = hud.querySelector(".target-hp");
   const targetHpFill = hud.querySelector(".target-hp-fill");
   const targetHpText = hud.querySelector(".target-hp span");
+  const vitals = hud.querySelector(".vitals");
+  const nameEl = hud.querySelector(".vitals-name");
+  const hpFill = hud.querySelector(".hp-bar .bar-fill");
+  const mpFill = hud.querySelector(".mp-bar .bar-fill");
+  const hpText = hud.querySelector(".hp-bar span");
+  const mpText = hud.querySelector(".mp-bar span");
+  const xpFill = hud.querySelector(".xp-thin .bar-fill");
   const minimap = hud.querySelector(".minimap");
   const ctx = minimap instanceof HTMLCanvasElement ? minimap.getContext("2d") : null;
   let skillHandler: ((slot: number) => void) | null = null;
+  let shownHp = state.hp;
+  let shownMp = state.mp;
 
   hud.querySelectorAll(".hotbar-slot").forEach((slot) => {
     slot.addEventListener("click", (event) => {
       event.stopPropagation();
-      const value = Number((slot as HTMLElement).dataset.slot);
-      skillHandler?.(value);
+      skillHandler?.(Number((slot as HTMLElement).dataset.slot));
     });
   });
 
@@ -104,7 +124,6 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     const spanZ = WORLD_BOUNDS.maxZ - WORLD_BOUNDS.minZ;
     const toX = (x: number): number => ((x - WORLD_BOUNDS.minX) / spanX) * w;
     const toY = (z: number): number => ((z - WORLD_BOUNDS.minZ) / spanZ) * h;
-
     ctx.fillStyle = "#6faf45";
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = "#8d8174";
@@ -112,12 +131,8 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.strokeStyle = "#d9c7a4";
     ctx.lineWidth = 2;
     ctx.strokeRect(toX(-TOWN_HALF), toY(-TOWN_HALF), toX(TOWN_HALF) - toX(-TOWN_HALF), toY(GATE_Z) - toY(-TOWN_HALF));
-    ctx.fillStyle = "#6faf45";
-    ctx.fillRect(toX(-GATE_HALF_WIDTH), toY(GATE_Z) - 2, toX(GATE_HALF_WIDTH) - toX(-GATE_HALF_WIDTH), 5);
     ctx.fillStyle = "#3aa0d0";
     ctx.fillRect(toX(-46), toY(45.1), toX(46) - toX(-46), toY(50.9) - toY(45.1));
-    ctx.fillStyle = "#c2b39a";
-    ctx.fillRect(toX(-3.3), toY(45.1), toX(3.3) - toX(-3.3), toY(50.9) - toY(45.1));
     ctx.beginPath();
     ctx.fillStyle = "#3d9fd4";
     ctx.arc(toX(16.5), toY(64), 7, 0, Math.PI * 2);
@@ -133,8 +148,42 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
   };
 
   return {
-    update: (playerX, playerZ) => {
+    update: (playerX, playerZ, hudState) => {
       drawMinimap(playerX, playerZ);
+      if (!hudState) {
+        return;
+      }
+      shownHp += (hudState.hp - shownHp) * 0.2;
+      shownMp += (hudState.mp - shownMp) * 0.2;
+      if (nameEl) {
+        nameEl.textContent = `You · Lv ${hudState.totalLevel}`;
+      }
+      if (hpFill instanceof HTMLElement) {
+        hpFill.style.width = `${(shownHp / hudState.maxHp) * 100}%`;
+      }
+      if (mpFill instanceof HTMLElement) {
+        mpFill.style.width = `${(shownMp / hudState.maxMp) * 100}%`;
+      }
+      if (hpText) {
+        hpText.textContent = `${Math.ceil(hudState.hp)}/${hudState.maxHp}`;
+      }
+      if (mpText) {
+        mpText.textContent = `${Math.ceil(hudState.mp)}/${hudState.maxMp}`;
+      }
+      if (xpFill instanceof HTMLElement) {
+        xpFill.style.width = `${hudState.xpRatio * 100}%`;
+      }
+      vitals?.classList.toggle("low-hp", hudState.hp / hudState.maxHp < 0.3);
+      hud.querySelectorAll(".hotbar-slot").forEach((slot) => {
+        const index = Number((slot as HTMLElement).dataset.slot);
+        const skill = HOTBAR_SKILLS[index - 1];
+        const remain = hudState.cooldowns[index] ?? 0;
+        const sweep = slot.querySelector(".cd-sweep");
+        if (sweep instanceof HTMLElement && skill) {
+          sweep.style.height = `${Math.max(0, remain / skill.cooldown) * 100}%`;
+        }
+        slot.classList.toggle("no-mana", !!skill && hudState.mana < skill.mana);
+      });
     },
     toggleSkills: () => {
       panel?.classList.toggle("hidden");
@@ -151,8 +200,7 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
       targetName.textContent = target.name;
       if (target.hp !== undefined && target.maxHp !== undefined) {
         targetHp.classList.remove("hidden");
-        const ratio = Math.max(0, target.hp / target.maxHp);
-        (targetHpFill as HTMLElement).style.width = `${ratio * 100}%`;
+        (targetHpFill as HTMLElement).style.width = `${Math.max(0, target.hp / target.maxHp) * 100}%`;
         targetHpText.textContent = `${Math.ceil(target.hp)}/${target.maxHp}`;
       } else {
         targetHp.classList.add("hidden");
@@ -165,6 +213,10 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     },
     onSkillClick: (handler) => {
       skillHandler = handler;
+    },
+    flashDamage: () => {
+      vitals?.classList.add("hurt");
+      window.setTimeout(() => vitals?.classList.remove("hurt"), 180);
     },
   };
 }

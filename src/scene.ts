@@ -594,7 +594,17 @@ export function startGame(root: HTMLElement): void {
     player.update(dt, keys, camera, obstacles);
     town.update(time, dt);
     field.update(time, dt);
-    ui.update(player.position.x, player.position.z);
+    ui.update(player.position.x, player.position.z, {
+      hp: state.hp,
+      maxHp: state.maxHp,
+      mp: state.mp,
+      maxMp: state.maxMp,
+      gold: state.gold,
+      totalLevel: state.level,
+      xpRatio: state.xp / state.xpToNext,
+      cooldowns: cooldowns.map((ready) => Math.max(0, ready - time)),
+      mana: state.mp,
+    });
 
     for (const enemy of enemies) {
       enemy.update(time, dt, { x: player.position.x, z: player.position.z }, time);
@@ -607,6 +617,7 @@ export function startGame(root: HTMLElement): void {
       if (bump > 0) {
         state.hp = Math.max(0, state.hp - bump);
         skillXp.tank += 3;
+        ui.flashDamage();
         floatText(String(bump), "damage", player.position.x, player.position.z);
         if (state.hp <= 0) {
           player.position.set(0, 0, 4);
@@ -650,16 +661,6 @@ export function startGame(root: HTMLElement): void {
       }
     }
 
-    const hpOrb = root.querySelector(".orb-hp strong");
-    const mpOrb = root.querySelector(".orb-mp strong");
-    const xpLabel = root.querySelector(".xp-label");
-    const xpFill = root.querySelector(".xp-fill");
-    if (hpOrb) hpOrb.textContent = `${Math.ceil(state.hp)}/${state.maxHp}`;
-    if (mpOrb) mpOrb.textContent = `${Math.ceil(state.mp)}/${state.maxMp}`;
-    if (xpLabel) xpLabel.textContent = `Lv ${state.level} · ${state.gold} gold`;
-    if (xpFill instanceof HTMLElement) {
-      xpFill.style.width = `${(state.xp / state.xpToNext) * 100}%`;
-    }
 
     if (pendingNpc && inRange(pendingNpc, TALK_RANGE) && !player.isPathing()) {
       const script = DIALOGS[pendingNpc.id];
