@@ -1,4 +1,4 @@
-import { createGameState, SKILL_DEFS, type GameState, type SkillId } from "./game-state.ts";
+import { createGameState, levelFromXp, SKILL_DEFS, type GameState, type SkillId } from "./game-state.ts";
 
 const KEY = "lumenvale-save-v1";
 
@@ -33,6 +33,9 @@ export function loadGame(): GameState {
       const value = data.skillXp?.[skill.id];
       fresh.skillXp[skill.id] = typeof value === "number" && value >= 0 ? value : 0;
     }
+    const tank = levelFromXp(fresh.skillXp.tank);
+    fresh.maxHp = 40 + (tank - 1) * 4;
+    fresh.hp = Math.min(fresh.hp, fresh.maxHp);
     return fresh;
   } catch {
     return fresh;

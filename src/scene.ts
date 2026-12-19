@@ -15,6 +15,7 @@ import { createNodes, rollYield, type GatherNode } from "./gathering.ts";
 import { Inventory, ITEMS, type ItemId } from "./inventory.ts";
 import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
+import { createSky } from "./polish.ts";
 
 const YAW = Math.PI / 4;
 const PITCH = 0.58;
@@ -47,8 +48,9 @@ type DebugApi = {
 
 export function startGame(root: HTMLElement): void {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8fd4f5);
-  scene.fog = new THREE.Fog(0x8fd4f5, 70, 140);
+  scene.background = new THREE.Color(0xd7c4a0);
+  scene.fog = new THREE.Fog(0xcbb892, 52, 128);
+  scene.add(createSky());
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -56,6 +58,9 @@ export function startGame(root: HTMLElement): void {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.domElement.style.filter = "saturate(1.12)";
   root.appendChild(renderer.domElement);
 
   const labels = new CSS2DRenderer();
@@ -88,9 +93,9 @@ export function startGame(root: HTMLElement): void {
   const look = new THREE.Vector3(0, 1.1, 11.5);
   const offset = new THREE.Vector3();
 
-  const hemi = new THREE.HemisphereLight(0xbfe7ff, 0x6aa34a, 1.05);
+  const hemi = new THREE.HemisphereLight(0xffe2c4, 0x6a8a42, 0.92);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.55);
+  const sun = new THREE.DirectionalLight(0xffd2a1, 1.72);
   sun.position.set(28, 42, 18);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -100,6 +105,9 @@ export function startGame(root: HTMLElement): void {
   sun.shadow.camera.right = 50;
   sun.shadow.camera.top = 50;
   sun.shadow.camera.bottom = -50;
+  sun.shadow.bias = -0.0007;
+  sun.shadow.normalBias = 0.035;
+  sun.shadow.radius = 2.6;
   scene.add(sun);
 
   const town = buildTown();

@@ -5,6 +5,7 @@ import {
   makePlasterTexture,
   makeStripeTexture,
 } from "./textures.ts";
+import { contactDisc } from "./polish.ts";
 import {
   GATE_HALF_WIDTH,
   GATE_Z,
@@ -92,9 +93,27 @@ function makeBuilding(
   roof.position.y = wallH;
   group.add(roof);
   group.add(box(0.9, 1.6, 0.12, std(0x6a3d24), 0, 0.8, d / 2 + 0.02));
-  group.add(box(0.7, 0.7, 0.08, std(0x8fd4f0, 0.2), -w * 0.28, 1.7, d / 2 + 0.03));
-  group.add(box(0.7, 0.7, 0.08, std(0x8fd4f0, 0.2), w * 0.28, 1.7, d / 2 + 0.03));
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: 0xffd7a0,
+    emissive: 0xffb15a,
+    emissiveIntensity: 0.85,
+    roughness: 0.35,
+  });
+  group.add(box(0.7, 0.7, 0.08, windowMat, -w * 0.28, 1.7, d / 2 + 0.03));
+  group.add(box(0.7, 0.7, 0.08, windowMat, w * 0.28, 1.7, d / 2 + 0.03));
+  const ridge = box(0.16, 0.16, d + 0.9, std(roofColor, 0.6), 0, wallH + 2.05, 0);
+  group.add(ridge);
+  group.add(contactDisc(Math.max(w, d) * 0.62));
   return group;
+}
+
+function makeBanner(color: number): THREE.Mesh {
+  const banner = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.7, 1.5, 1, 6),
+    new THREE.MeshStandardMaterial({ color, side: THREE.DoubleSide, roughness: 0.7 }),
+  );
+  banner.castShadow = true;
+  return banner;
 }
 
 function makeStall(
@@ -122,9 +141,12 @@ function makeStall(
   awning.rotation.x = -0.12;
   awning.castShadow = true;
   group.add(awning);
-  group.add(box(0.4, 0.35, 0.4, std(0xd94b4b), -0.8, 1.08, 0.2));
-  group.add(box(0.35, 0.45, 0.35, std(0x3f9b4a), 0.2, 1.12, -0.15));
-  group.add(box(0.5, 0.28, 0.4, std(0xe0b13a), 0.9, 1.04, 0.15));
+  const goods = [0xd94b4b, 0x3f9b4a, 0xe0b13a, 0x6a4ad0, 0xe07a3a, 0x3aa0c8];
+  goods.forEach((color, i) => {
+    const item = box(0.32, 0.28 + (i % 3) * 0.08, 0.3, std(color), -1.1 + i * 0.42, 1.08, (i % 2) * 0.25 - 0.1);
+    group.add(item);
+  });
+  group.add(contactDisc(1.8));
   return group;
 }
 
@@ -289,6 +311,14 @@ export function buildTown(): TownBuild {
       roughness: 0.9,
     }),
   );
+  const cobbleRing = new THREE.Mesh(
+    new THREE.RingGeometry(TOWN_HALF - 1.3, TOWN_HALF - 0.35, 48),
+    std(0x8d8174, 0.88),
+  );
+  cobbleRing.rotation.x = -Math.PI / 2;
+  cobbleRing.position.y = 0.03;
+  cobbleRing.receiveShadow = true;
+  group.add(cobbleRing);
   cobble.rotation.x = -Math.PI / 2;
   cobble.position.y = 0.02;
   cobble.receiveShadow = true;
@@ -299,13 +329,51 @@ export function buildTown(): TownBuild {
   group.add(cobble);
 
   group.add(makeWalls(obstacles));
-  group.add(makeBuilding(-13.2, -8.4, 8.2, 6.6, 3.4, 0xffffff, 0xc44536));
+  const inn = makeBuilding(-13.2, -8.4, 8.2, 6.6, 3.4, 0xffffff, 0xc44536);
+  group.add(inn);
   addAabb(obstacles, -13.2, -8.4, 8.2, 6.6);
+  const innBanner = makeBanner(0xc44536);
+  innBanner.position.set(-13.2, 3.3, -4.9);
+  group.add(innBanner);
 
   const forge = makeForge();
   group.add(forge.group);
   addAabb(obstacles, 12.4, -7.2, 7.2, 6.2);
+  const forgeBanner = makeBanner(0x3d5f8a);
+  forgeBanner.position.set(12.4, 3.1, -3.9);
+  group.add(forgeBanner);
   updaters.push(forge.update);
+  updaters.push((time) => {
+    innBanner.rotation.y = Math.sin(time * 1.6) * 0.18;
+    forgeBanner.rotation.y = Math.sin(time * 1.4 + 1.2) * 0.16;
+  });
+
+  const dirt = new THREE.Mesh(
+    new THREE.CircleGeometry(2.4, 16),
+    new THREE.MeshStandardMaterial({ color: 0xa67a45, roughness: 0.95 }),
+  );
+  dirt.rotation.x = -Math.PI / 2;
+  dirt.position.set(0, 0.025, 20.2);
+  group.add(dirt);
+  const forgeDirt = dirt.clone();
+  forgeDirt.position.set(10.2, 0.025, -3.4);
+  forgeDirt.scale.setScalar(0.8);
+  group.add(forgeDirt);
+
+  const wood = std(0x8a5a32);
+  for (let i = 0; i < 5; i += 1) {
+    group.add(box(0.12, 1.1, 0.12, wood, -18.5, 0.55, -2 + i * 1.3));
+  }
+  group.add(box(0.12, 0.12, 5.4, wood, -18.5, 0.85, 0.6));
+  group.add(box(0.7, 0.7, 0.7, wood, 8.6, 0.35, -3.2));
+  group.add(box(0.55, 0.55, 0.55, wood, 9.4, 0.28, -2.6));
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.8, 10), std(0x6d4a2c, 0.8));
+  barrel.position.set(15.4, 0.4, -3.6);
+  barrel.castShadow = true;
+  group.add(barrel);
+  const barrelB = barrel.clone();
+  barrelB.position.set(16.2, 0.4, -3.1);
+  group.add(barrelB);
 
   group.add(makeStall(-5.2, -13.2, "#d64545", "#f4e3c1"));
   group.add(makeStall(5.4, -13.2, "#2f6fbf", "#f4e3c1"));

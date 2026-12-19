@@ -4,40 +4,39 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 4 in progress — Part A combat visuals landed; Parts B-E still open**
+**Phase 4 in progress — Parts A and B landed; fishing, workshop, and equipment still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, English only.
 
 ## What was just done
 
-- Part A: melee and skill attacks now have pooled VFX readable from the isometric camera.
-- Melee and Power Slash show a swing arc. Power Slash also drops a ground ring.
-- Flame Ritual shows a growing rune circle while casting, then a fire pillar, burst, and scorch mark.
-- Ember Dart flies from the hero to the target. Binding Roots rise around the target for the snare.
-- Murklet hits lunge and splat, and the hero gets a short red vignette.
-- Screenshot: `docs/screenshots/phase-4-combat.png` (Power Slash arc on top, Flame Ritual pillar below).
+- Part B: warmer sun, softer shadows, contact discs, animated water with foam and visible river flow, blended path edges, instanced grass/flowers/pebbles, glowing windows, waving banners, town props, tree sway, cliff strata, gradient sky, ACES tone mapping.
+- Also fixed loaded saves so Tank level restores max HP. Old saves could show HP above the displayed max.
+- Screenshots: `docs/screenshots/phase-4-town.png`, `docs/screenshots/phase-4-field.png`.
 
 ## Part commits
 
 - Phase 3 H `1b76071` cleanup
-- Phase 4 A this commit
+- Phase 4 A `b39fa52` visible attacks
+- Phase 4 B this commit
 
 ## Acceptance notes
 
-- Power Slash arc and ground ring were visible in a real browser screenshot.
-- Flame Ritual fire pillar was visible in a real browser screenshot. The rune circle is drawn during the 2s cast; the automated screenshot often landed after the cast, on the pillar.
-- Ember Dart, Binding Roots, and the Murklet vignette are wired, but were not each captured as separate screenshots in this pass.
+- Town and field screenshots were taken in a real browser after the polish pass.
+- Field camera matches the Phase 3 field spawn at `0, 30`. Town shot uses the forge spawn so the plaza, inn, stalls, and forge are in frame.
+- Desktop FPS in the automated browser stayed above 60 (about 110-130) with the new instances.
+- Water sparkle and path fade are visible in `phase-4-field.png`.
 
 ## Known bugs / limits
 
-- The automated browser is slow, so short effects can finish before a screenshot lands.
+- The automated browser is slow, so short combat effects can finish before a screenshot lands.
 - Fishing, workshop timing, and equipment are still Phase 3 behavior until later Part commits.
 - No quests.
 
 ## Questions for Appa
 
-- Please review `docs/screenshots/phase-4-combat.png`.
-- Can you see the Power Slash arc and the Flame Ritual pillar at the default zoom?
+- Please review `docs/screenshots/phase-4-town.png` and `docs/screenshots/phase-4-field.png`.
+- Does the river flow read clearly enough at the default zoom?
 
 ## Notes for Appa
 

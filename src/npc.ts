@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { createNameTag } from "./nametag.ts";
+import { contactDisc } from "./polish.ts";
 import type { Obstacle } from "./world.ts";
 
 export type NpcRole = "elder" | "innkeeper" | "smith" | "merchant" | "guard";
@@ -141,7 +142,7 @@ export function createNpc(def: NpcDef): NpcActor {
   visual.add(leftLeg, rightLeg, leftBoot, rightBoot, torso, belt, leftArm, rightArm, head);
   addHat(visual, def.role, def.tunic);
   const tag = createNameTag(def.name, { quest: def.quest });
-  group.add(tag);
+  group.add(contactDisc(0.5), tag);
 
   const baseYaw = def.yaw;
   let lookTimer = 1.5 + Math.abs(def.x) * 0.2;

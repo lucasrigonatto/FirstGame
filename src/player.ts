@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { resolveMove } from "./collision.ts";
 import { createNameTag } from "./nametag.ts";
+import { contactDisc } from "./polish.ts";
 import type { PathPoint } from "./pathfinding.ts";
 import { PLAYER_RADIUS, PLAYER_SPEED, type Obstacle } from "./world.ts";
 
@@ -135,6 +136,7 @@ export function createPlayer(): PlayerActor {
     head,
     hair,
   );
+  group.add(contactDisc(0.55));
   group.add(createNameTag("You", { player: true, level: 1 }));
 
   let path: PathPoint[] = [];

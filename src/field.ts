@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { makeDirtTexture, makeGrassTexture } from "./textures.ts";
+import { contactDisc, createWaterMaterial, makePathTexture } from "./polish.ts";
+import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
 
 function std(color: number, roughness = 0.75): THREE.MeshStandardMaterial {
@@ -10,30 +11,61 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.scale.setScalar(scale);
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8),
-    std(0x6b4226, 0.9),
-  );
+  group.add(contactDisc(0.85));
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8), std(0x6b4226, 0.9));
   trunk.position.y = 0.55;
   trunk.castShadow = true;
   group.add(trunk);
-  const greens = [0x2f7d3a, 0x3b9144, 0x49a34e];
+  const greens = [0x246b32, 0x3d9a48, 0x62b85a];
+  const foliage = new THREE.Group();
+  foliage.position.y = 1.2;
   for (let i = 0; i < 3; i += 1) {
-    const cone = new THREE.Mesh(
-      new THREE.ConeGeometry(1.15 - i * 0.22, 1.5, 8),
-      std(greens[i] ?? 0x2f7d3a, 0.8),
-    );
-    cone.position.y = 1.35 + i * 0.85;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.15 - i * 0.22, 1.5, 8), std(greens[i] ?? 0x2f7d3a, 0.8));
+    cone.position.y = 0.15 + i * 0.85;
     cone.castShadow = true;
-    group.add(cone);
+    foliage.add(cone);
   }
+  group.add(foliage);
+  group.userData.foliage = foliage;
+  group.userData.phase = x * 0.3 + z * 0.2;
   return group;
+}
+
+function scatter(
+  count: number,
+  geometry: THREE.BufferGeometry,
+  material: THREE.Material,
+  place: (index: number) => { x: number; z: number; s: number; yaw: number },
+): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i += 1) {
+    const spot = place(i);
+    dummy.position.set(spot.x, 0.02, spot.z);
+    dummy.rotation.set(0, spot.yaw, 0);
+    dummy.scale.setScalar(spot.s);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function fieldSpot(index: number, salt: number): { x: number; z: number } {
+  const x = -40 + ((index * 17 + salt * 13) % 80);
+  const z = 26 + ((index * 29 + salt * 7) % 58);
+  return { x, z };
 }
 
 export function buildField(): WorldBuild {
   const group = new THREE.Group();
   const obstacles: Obstacle[] = [];
   const ripples: THREE.Mesh[] = [];
+  const pines: THREE.Group[] = [];
+  const riverMat = createWaterMaterial(0.18, 0.02);
+  const pondMat = createWaterMaterial(0.04, 0.08);
 
   const grassMap = makeGrassTexture();
   grassMap.repeat.set(28, 28);
@@ -46,47 +78,45 @@ export function buildField(): WorldBuild {
   grass.receiveShadow = true;
   group.add(grass);
 
-  const dirtMap = makeDirtTexture();
-  dirtMap.repeat.set(2, 10);
+  const pathMap = makePathTexture();
+  pathMap.repeat.set(1, 8);
   const path = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.4, 52),
-    new THREE.MeshStandardMaterial({ map: dirtMap, roughness: 0.95 }),
+    new THREE.PlaneGeometry(5.2, 52),
+    new THREE.MeshStandardMaterial({ map: pathMap, roughness: 0.95, transparent: true, depthWrite: false }),
   );
   path.rotation.x = -Math.PI / 2;
   path.position.set(0, 0.03, 46);
   path.receiveShadow = true;
   group.add(path);
 
-  const river = new THREE.Mesh(
-    new THREE.PlaneGeometry(90, 6.2),
-    new THREE.MeshStandardMaterial({
-      color: 0x3aa0d0,
-      roughness: 0.16,
-      metalness: 0.18,
-      transparent: true,
-      opacity: 0.88,
-    }),
-  );
+  const river = new THREE.Mesh(new THREE.PlaneGeometry(90, 6.2), riverMat);
   river.rotation.x = -Math.PI / 2;
   river.position.set(0, 0.04, 48);
   group.add(river);
 
   const ford = new THREE.Mesh(
     new THREE.PlaneGeometry(5.2, 6.4),
-    new THREE.MeshStandardMaterial({
-      color: 0xc2b39a,
-      roughness: 0.85,
-    }),
+    new THREE.MeshStandardMaterial({ color: 0xc2b39a, roughness: 0.85 }),
   );
   ford.rotation.x = -Math.PI / 2;
   ford.position.set(0, 0.05, 48);
   ford.receiveShadow = true;
   group.add(ford);
 
-  const bankMat = new THREE.MeshStandardMaterial({
-    color: 0xc2b48a,
-    roughness: 0.92,
+  const foamMat = new THREE.MeshBasicMaterial({
+    color: 0xe8f7ff,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
   });
+  for (const z of [44.85, 51.15]) {
+    const foam = new THREE.Mesh(new THREE.PlaneGeometry(90, 0.38), foamMat);
+    foam.rotation.x = -Math.PI / 2;
+    foam.position.set(0, 0.055, z);
+    group.add(foam);
+  }
+
+  const bankMat = new THREE.MeshStandardMaterial({ color: 0xc2b48a, roughness: 0.92 });
   for (const z of [44.7, 51.3]) {
     const bank = new THREE.Mesh(new THREE.PlaneGeometry(90, 1.1), bankMat);
     bank.rotation.x = -Math.PI / 2;
@@ -100,19 +130,14 @@ export function buildField(): WorldBuild {
     { kind: "aabb", minX: 3.3, maxX: 46, minZ: 45.1, maxZ: 50.9 },
   );
 
-  const pond = new THREE.Mesh(
-    new THREE.CircleGeometry(5.4, 32),
-    new THREE.MeshStandardMaterial({
-      color: 0x3d9fd4,
-      roughness: 0.14,
-      metalness: 0.2,
-      transparent: true,
-      opacity: 0.9,
-    }),
-  );
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(5.4, 32), pondMat);
   pond.rotation.x = -Math.PI / 2;
   pond.position.set(16.5, 0.05, 64);
   group.add(pond);
+  const pondFoam = new THREE.Mesh(new THREE.RingGeometry(5.15, 5.55, 32), foamMat);
+  pondFoam.rotation.x = -Math.PI / 2;
+  pondFoam.position.set(16.5, 0.06, 64);
+  group.add(pondFoam);
   obstacles.push({ kind: "circle", x: 16.5, z: 64, r: 5.5 });
 
   for (let i = 0; i < 3; i += 1) {
@@ -131,7 +156,7 @@ export function buildField(): WorldBuild {
     ripples.push(ring);
   }
 
-  const pines: Array<[number, number, number]> = [
+  const pineSpots: Array<[number, number, number]> = [
     [-18, 30, 1.1],
     [-22, 36, 0.9],
     [-16, 40, 1.2],
@@ -150,18 +175,44 @@ export function buildField(): WorldBuild {
     [6, 28, 0.7],
     [-7, 27, 0.75],
   ];
-  for (const [x, z, scale] of pines) {
-    group.add(makePine(x, z, scale));
+  for (const [x, z, scale] of pineSpots) {
+    const pine = makePine(x, z, scale);
+    pines.push(pine);
+    group.add(pine);
     obstacles.push({ kind: "circle", x, z, r: 0.55 * scale });
   }
 
-  const cliff = new THREE.Mesh(
-    new THREE.BoxGeometry(2.2, 4.2, 14),
-    new THREE.MeshStandardMaterial({ color: 0x8a8178, roughness: 0.92 }),
+  const tuftGeo = new THREE.ConeGeometry(0.12, 0.38, 5);
+  group.add(
+    scatter(180, tuftGeo, std(0x3f8f34, 0.9), (i) => {
+      const spot = fieldSpot(i, 1);
+      return { x: spot.x, z: spot.z, s: 0.7 + (i % 5) * 0.12, yaw: i * 0.7 };
+    }),
   );
-  cliff.position.set(42, 2.1, 62);
-  cliff.castShadow = true;
-  cliff.receiveShadow = true;
+  group.add(
+    scatter(70, new THREE.SphereGeometry(0.07, 6, 6), std(0xf0d36a, 0.6), (i) => {
+      const spot = fieldSpot(i, 4);
+      return { x: spot.x + 0.4, z: spot.z - 0.3, s: 0.8 + (i % 3) * 0.15, yaw: 0 };
+    }),
+  );
+  group.add(
+    scatter(50, new THREE.DodecahedronGeometry(0.09, 0), std(0x8d8680, 0.95), (i) => {
+      const spot = fieldSpot(i, 9);
+      return { x: spot.x - 0.5, z: spot.z + 0.2, s: 0.7 + (i % 4) * 0.12, yaw: i };
+    }),
+  );
+
+  const cliff = new THREE.Group();
+  cliff.position.set(42, 0, 62);
+  const strata = [0x7d756c, 0x94897c, 0x6f675f, 0x8a8178];
+  for (let i = 0; i < 4; i += 1) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 14), std(strata[i] ?? 0x8a8178, 0.92));
+    band.position.y = 0.52 + i * 1.05;
+    band.castShadow = true;
+    band.receiveShadow = true;
+    cliff.add(band);
+  }
+  cliff.add(contactDisc(2.4));
   group.add(cliff);
   obstacles.push({ kind: "aabb", minX: 40.6, maxX: 43.4, minZ: 55, maxZ: 69 });
 
@@ -183,7 +234,14 @@ export function buildField(): WorldBuild {
     group,
     obstacles,
     update: (time) => {
-      river.position.y = 0.04 + Math.sin(time * 1.4) * 0.01;
+      riverMat.uniforms.uTime.value = time;
+      pondMat.uniforms.uTime.value = time;
+      river.position.y = 0.04 + Math.sin(time * 1.4) * 0.012;
+      for (const pine of pines) {
+        const foliage = pine.userData.foliage as THREE.Group;
+        foliage.rotation.z = Math.sin(time * 1.3 + (pine.userData.phase as number)) * 0.045;
+        foliage.rotation.x = Math.cos(time * 1.1 + (pine.userData.phase as number)) * 0.03;
+      }
       ripples.forEach((ring, i) => {
         const t = (time * 0.45 + i / ripples.length) % 1;
         const scale = 0.6 + t * 4.4;
