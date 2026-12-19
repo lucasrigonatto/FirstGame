@@ -4,15 +4,15 @@ Updated at every push. Appa reads this file to know where the project stands.
 
 ## Current phase
 
-**Phase 5 in progress — Parts A-F landed; Parts G-I still open**
+**Phase 5 in progress — Parts A-G landed; Parts H-I still open**
 
 Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no new monsters, no map expansion.
 
 ## What was just done
 
-- Part F: fishing spots sit in the water, 2 in the pond and 4 in the river.
-- Walking away hides the rod, line, and bobber.
-- An exhausted spot relocates inside the same water.
+- Part G: trees no longer stand in the river, pond, path, or town.
+- A chopped-out pine falls and leaves a stump for 30s, then regrows.
+- The mining cliff moved to the west side. The old east cliff is gone.
 
 ## Part commits
 
@@ -21,22 +21,25 @@ Keep: yellow route line, no quests, no day/night, no sound, no multiplayer, no n
 - Phase 5 C `b240b9f` Murklet claws
 - Phase 5 D `fe01b6f` tooltips
 - Phase 5 E `94417be` graphics
-- Phase 5 F this commit
+- Phase 5 F `4779d2c` fishing
+- Phase 5 G this commit
 
 ## Acceptance notes
 
-- Pond cast showed the rod, line, and bobber with the hero on the bank.
-- After walking away, fishing stopped and no line remained.
-- Pond spot `pond-spot-0` moved from 16.5, 61.2 to 17.5, 61.5, still inside the pond. Yield was set to 1 for the relocation check.
+- `treesInWater` returned 0. River screenshots showed open water.
+- West cliff screenshot showed veins on the cliff face at spawn `-38.5, 62`.
+- East cliff coordinates `40, 62` were open grass.
+- After chopping one pine, a stump was visible beside the hero. Tree yield was set to 1 for that check.
+- The 30s regrow was not watched to completion.
 
 ## Known bugs / limits
 
-- A pine still stands in the river until Part G.
+- Workshop and equipment panels are still the Phase 4 layout until Parts H and I.
 - No quests.
 
 ## Questions for Appa
 
-- Please fish a pond spot and walk away. Does the line vanish at once?
+- Please mine a vein on the west cliff and chop one pine. Does the stump stay until the tree returns?
 
 ## Notes for Appa
 

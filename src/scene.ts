@@ -57,6 +57,7 @@ type DebugApi = {
   giveGold: (amount: number) => void;
   fishSpots: () => Array<{ id: string; x: number; z: number; yieldLeft: number }>;
   setYield: (id: string, value: number) => void;
+  treesInWater: () => number;
   fishing: () => boolean;
 };
 
@@ -149,7 +150,7 @@ export function startGame(root: HTMLElement): void {
     state.x = 16.5;
     state.z = 57.5;
   } else if (spawn === "cliff") {
-    state.x = 38.5;
+    state.x = -38.5;
     state.z = 62;
   }
 
@@ -1216,6 +1217,7 @@ export function startGame(root: HTMLElement): void {
         node.yieldLeft = value;
       }
     },
+    treesInWater: () => nodes.filter((node) => node.kind === "tree" && ((node.z > 44.4 && node.z < 51.6) || Math.hypot(node.x - 16.5, node.z - 64) < 6.1)).length,
     fishing: () => fishingRig.active(),
     clickHostile: () => {
       const hostile = registry.all().find((item) => item.kind === "hostile" && item.object.visible);
@@ -1420,8 +1422,13 @@ export function startGame(root: HTMLElement): void {
           if (activeNode.yieldLeft <= 0) {
             const mesh = nodeMeshes.get(activeNode.id);
             if (mesh) mesh.visible = false;
+            const pine = field.group.children.find((child) => child.userData.pine && Math.hypot(child.position.x - activeNode!.x, child.position.z - activeNode!.z) < 0.2);
+            if (pine) {
+              pine.userData.fallAt = time;
+            }
             activeNode.respawnAt = time + 30;
             activeNode = null;
+            player.setGatherTool(null);
           }
         }
       } else if (activeNode.kind === "vein" && time >= gatherReady) {
@@ -1503,11 +1510,45 @@ export function startGame(root: HTMLElement): void {
     }
 
     for (const node of nodes) {
-      if (node.kind === "tree" && node.respawnAt > 0 && time >= node.respawnAt) {
-        node.yieldLeft = rollYield();
-        node.respawnAt = 0;
-        const mesh = nodeMeshes.get(node.id);
-        if (mesh) mesh.visible = true;
+      if (node.kind === "tree" && node.respawnAt > 0) {
+        const pine = field.group.children.find((child) => child.userData.pine && Math.hypot(child.position.x - node.x, child.position.z - node.z) < 0.2);
+        if (pine && typeof pine.userData.fallAt === "number") {
+          const t = Math.min(1, (time - pine.userData.fallAt) / 1.1);
+          pine.rotation.z = t * 1.35;
+          const foliage = pine.userData.foliage as THREE.Object3D;
+          foliage.visible = t < 1;
+          const stump = pine.userData.stump as THREE.Object3D;
+          stump.visible = t >= 1;
+          if (t >= 1) {
+            pine.rotation.z = 0;
+            pine.userData.fallAt = undefined;
+          }
+        }
+        if (time >= node.respawnAt) {
+          node.yieldLeft = rollYield();
+          node.respawnAt = 0;
+          const mesh = nodeMeshes.get(node.id);
+          if (mesh) mesh.visible = true;
+          if (pine) {
+            const foliage = pine.userData.foliage as THREE.Object3D;
+            const stump = pine.userData.stump as THREE.Object3D;
+            foliage.visible = true;
+            stump.visible = false;
+            pine.userData.growAt = time;
+          }
+        }
+      }
+      if (node.kind === "tree") {
+        const pine = field.group.children.find((child) => child.userData.pine && Math.hypot(child.position.x - node.x, child.position.z - node.z) < 0.2);
+        if (pine && typeof pine.userData.growAt === "number") {
+          const t = Math.min(1, (time - pine.userData.growAt) / 0.8);
+          const base = (pine.userData.baseScale as number | undefined) ?? 1;
+          pine.scale.setScalar(base * (0.2 + t * 0.8));
+          if (t >= 1) {
+            pine.userData.growAt = undefined;
+            pine.scale.setScalar(base);
+          }
+        }
       }
     }
 

@@ -13,7 +13,7 @@ export type GatherNode = {
 export const FIELD_PINES: Array<[number, number]> = [
   [-18, 30], [-22, 36], [-16, 40], [-26, 58], [-20, 70], [-12, 78],
   [22, 32], [26, 38], [20, 54], [28, 60], [24, 74], [10, 82],
-  [-8, 86], [32, 46], [-32, 44], [6, 28], [-7, 27],
+  [-8, 86], [32, 40], [-32, 38], [6, 28], [-7, 27],
 ];
 
 export function rollYield(): number {
@@ -57,7 +57,7 @@ export function createNodes(): GatherNode[] {
     id: `vein-${index}`,
     kind: "vein" as const,
     name: "Copper Vein",
-    x: 40.2,
+    x: -40.2,
     z,
     yieldLeft: 999,
     respawnAt: 0,

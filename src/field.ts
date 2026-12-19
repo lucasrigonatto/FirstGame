@@ -11,6 +11,7 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.scale.setScalar(scale);
+  group.userData.baseScale = scale;
   group.add(contactDisc(0.85));
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 8), std(0x6b4226, 0.9));
   trunk.position.y = 0.55;
@@ -28,6 +29,12 @@ function makePine(x: number, z: number, scale: number): THREE.Group {
   group.add(foliage);
   group.userData.foliage = foliage;
   group.userData.phase = x * 0.3 + z * 0.2;
+  group.userData.pine = true;
+  const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.28, 8), std(0x6b4226, 0.9));
+  stump.position.y = 0.14;
+  stump.visible = false;
+  group.add(stump);
+  group.userData.stump = stump;
   return group;
 }
 
@@ -189,8 +196,8 @@ export function buildField(): WorldBuild {
     [24, 74, 1.1],
     [10, 82, 0.92],
     [-8, 86, 1.05],
-    [32, 46, 0.8],
-    [-32, 44, 0.85],
+    [32, 40, 0.8],
+    [-32, 38, 0.85],
     [6, 28, 0.7],
     [-7, 27, 0.75],
   ];
@@ -259,7 +266,7 @@ export function buildField(): WorldBuild {
   );
 
   const cliff = new THREE.Group();
-  cliff.position.set(42, 0, 62);
+  cliff.position.set(-42, 0, 62);
   const strata = [0x7d756c, 0x94897c, 0x6f675f, 0x8a8178];
   for (let i = 0; i < 4; i += 1) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 14), std(strata[i] ?? 0x8a8178, 0.92));
@@ -270,7 +277,7 @@ export function buildField(): WorldBuild {
   }
   cliff.add(contactDisc(2.4));
   group.add(cliff);
-  obstacles.push({ kind: "aabb", minX: 40.6, maxX: 43.4, minZ: 55, maxZ: 69 });
+  obstacles.push({ kind: "aabb", minX: -43.4, maxX: -40.6, minZ: 55, maxZ: 69 });
 
   const veinZs = [57.2, 60.4, 63.6, 66.6];
   for (const z of veinZs) {
@@ -282,7 +289,7 @@ export function buildField(): WorldBuild {
         emissiveIntensity: 0.25,
       }),
     );
-    vein.position.set(40.7, 1.6, z);
+    vein.position.set(-40.7, 1.6, z);
     group.add(vein);
   }
 

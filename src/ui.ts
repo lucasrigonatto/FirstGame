@@ -141,6 +141,8 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.fillStyle = "#3d9fd4";
     ctx.arc(toX(16.5), toY(64), 7, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = "#6f675f";
+    ctx.fillRect(toX(-43.4), toY(55), toX(-40.6) - toX(-43.4), toY(69) - toY(55));
     for (const npc of TOWN_NPCS) {
       ctx.fillStyle = "#f0c14a";
       ctx.fillRect(toX(npc.x) - 1.5, toY(npc.z) - 1.5, 3, 3);
