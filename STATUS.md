@@ -6,13 +6,13 @@ Read `docs/REPORT-FOR-APPA.md`.
 
 ## Current phase
 
-**Phase 8 in progress — Parts A through F done**
+**Phase 8 in progress — Parts A through G done**
 
 No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Part F: replaced the square cave with an irregular rock den, tunnel, main chamber, Alpha back chamber, nests, crystals, puddle, and flickering torches. Wolves spawn in nests. Cave spawn reload still lands at 8, 196.
+- Part G: NPC loops and speech dots, town critters, field wildlife, ducklings, wind tufts, dirt patches, graves, and mountain footprints.
 
 ## Part commits
 
@@ -21,17 +21,17 @@ No quests, no day/night, no sound, no multiplayer.
 - Phase 8 C `c52b91e`
 - Phase 8 D `7fa5bd4`
 - Phase 8 E `d7c4c37`
-- Phase 8 F this commit
+- Phase 8 F `28257e8`
+- Phase 8 G this commit
 
 ## Acceptance notes
 
-- Screenshots: `phase-8-cave-tunnel.png`, `phase-8-cave.png`, `phase-8-cave-alpha.png`.
-- Cave spawn reload restored 8, 196 at height 11.2.
+- Town screenshot shows Mira, Lila, and Pim off their stall spots. `docs/screenshots/phase-8-town.png`.
 
 ## Not verified in a real browser
 
-- Parts G through I are not started.
-- Wolf separation is still Part H.
+- Deer flee, crow scatter, and pond ducklings were not separately screenshotted.
+- Parts H and I are not started.
 
 ## Notes for Appa
 

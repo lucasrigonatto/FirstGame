@@ -157,6 +157,18 @@ export function createNpc(def: NpcDef): NpcActor {
   addHat(visual, def.role, def.tunic);
   const tag = createNameTag(def.name, { quest: def.quest });
   group.add(contactDisc(0.5), tag);
+  const bubble = new THREE.Group();
+  for (let i = 0; i < 3; i += 1) {
+    const dot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.05, 6, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfff6ea }),
+    );
+    dot.position.set(i * 0.12 - 0.12, 2.15, 0);
+    bubble.add(dot);
+  }
+  bubble.visible = false;
+  group.userData.bubble = bubble;
+  group.add(bubble);
 
   const baseYaw = def.yaw;
   let lookTimer = 1.5 + Math.abs(def.x) * 0.2;
@@ -197,6 +209,10 @@ export function createNpc(def: NpcDef): NpcActor {
         lookTimer = 2.4 + Math.random() * 2.2;
       }
       group.rotation.y += (lookTarget - group.rotation.y) * 0.04;
+      const bubble = group.userData.bubble as THREE.Object3D | undefined;
+      if (bubble) {
+        bubble.visible = Math.sin(time * 0.7 + def.x) > 0.72;
+      }
     },
   };
 }
@@ -209,11 +225,11 @@ export function npcObstacle(def: NpcDef): Obstacle | null {
 }
 
 export const TOWN_NPCS: NpcDef[] = [
-  { name: "Elder Rowan", x: 0, z: 5.4, yaw: Math.PI, tunic: 0x6b4ea3, role: "elder", quest: true },
-  { name: "Mira", x: -11.2, z: -6.4, yaw: 0.6, tunic: 0xd46a8a, role: "innkeeper" },
+  { name: "Elder Rowan", x: 0, z: 5.4, yaw: Math.PI, tunic: 0x6b4ea3, role: "elder", quest: true, patrol: [[0, 5.4], [2.2, 2.2], [-1.6, 1.4], [0, 5.4]] },
+  { name: "Mira", x: -11.2, z: -6.4, yaw: 0.6, tunic: 0xd46a8a, role: "innkeeper", patrol: [[-11.2, -6.4], [-6.4, -2.2], [-11.2, -6.4]] },
   { name: "Torren", x: 10.6, z: -4.8, yaw: -0.7, tunic: 0x8a4b2a, role: "smith", quest: true },
-  { name: "Lila", x: -4.6, z: -11.4, yaw: 0.2, tunic: 0x2f8f8a, role: "merchant" },
-  { name: "Pim", x: 4.8, z: -11.6, yaw: -0.15, tunic: 0xd0892a, role: "merchant" },
+  { name: "Lila", x: -4.6, z: -11.4, yaw: 0.2, tunic: 0x2f8f8a, role: "merchant", patrol: [[-4.6, -11.4], [-2.4, -8.4], [-4.6, -11.4]] },
+  { name: "Pim", x: 4.8, z: -11.6, yaw: -0.15, tunic: 0xd0892a, role: "merchant", patrol: [[4.8, -11.6], [2.2, -8.2], [4.8, -11.6]] },
   { name: "Guard Bren", x: 2.8, z: 31.2, yaw: Math.PI, tunic: 0x3d5f8a, role: "guard" },
   { name: "Baker Sefa", x: -20.5, z: 8.2, yaw: 0.4, tunic: 0xe8d7b0, role: "baker" },
   { name: "Stable Hand Oren", x: 24.2, z: -16.4, yaw: -0.5, tunic: 0x6d4a2c, role: "stable" },
