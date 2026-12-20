@@ -41,27 +41,6 @@ export function buildLife(): WorldBuild {
     ducks.push(duck);
   }
 
-  const clouds: THREE.Mesh[] = [];
-  const shadows: THREE.Mesh[] = [];
-  for (let i = 0; i < 4; i += 1) {
-    const cloud = new THREE.Mesh(
-      new THREE.SphereGeometry(4.5, 8, 6),
-      new THREE.MeshBasicMaterial({ color: 0xfff6ea, transparent: true, opacity: 0.35, depthWrite: false }),
-    );
-    cloud.scale.set(1.6, 0.35, 1);
-    cloud.position.set(-40 + i * 28, 16, 20 + i * 18);
-    group.add(cloud);
-    clouds.push(cloud);
-    const shadow = new THREE.Mesh(
-      new THREE.CircleGeometry(5.5, 12),
-      new THREE.MeshBasicMaterial({ color: 0x3a4a28, transparent: true, opacity: 0.12, depthWrite: false }),
-    );
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.set(cloud.position.x, 0.04, cloud.position.z);
-    group.add(shadow);
-    shadows.push(shadow);
-  }
-
   const windmill = new THREE.Group();
   windmill.position.set(-42, 0, 118);
   const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 6, 8), std(0xd9c7a4));
@@ -98,7 +77,7 @@ export function buildLife(): WorldBuild {
       { kind: "circle", x: -42, z: 118, r: 1.8 },
       { kind: "circle", x: -24, z: 104, r: 2.1 },
     ],
-    update: (time, dt) => {
+    update: (time, _dt) => {
       sails.rotation.z = time * 0.6;
       for (const rabbit of rabbits) {
         rabbit.position.y = Math.abs(Math.sin(time * 6 + rabbit.position.x)) * 0.12;
@@ -109,15 +88,6 @@ export function buildLife(): WorldBuild {
       });
       ducks.forEach((duck, index) => {
         duck.position.x = 15.2 + index * 0.8 + Math.sin(time * 0.6 + index) * 0.4;
-      });
-      clouds.forEach((cloud, index) => {
-        cloud.position.x += dt * 1.4;
-        if (cloud.position.x > 80) cloud.position.x = -80;
-        const shadow = shadows[index];
-        if (shadow) {
-          shadow.position.x = cloud.position.x;
-          shadow.position.z = cloud.position.z;
-        }
       });
       void rabbits;
     },
