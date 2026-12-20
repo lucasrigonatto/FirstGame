@@ -143,8 +143,8 @@ export function buildField(): WorldBuild {
   const obstacles: Obstacle[] = [];
   const ripples: THREE.Mesh[] = [];
   const pines: THREE.Group[] = [];
-  const riverMat = createWaterMaterial(0.045, 0.006);
-  const pondMat = createWaterMaterial(0.012, 0.02);
+  const riverMat = createWaterMaterial(0.018, 0.003);
+  const pondMat = createWaterMaterial(0.006, 0.008, true);
 
   const grassMap = makeGrassTexture();
   grassMap.repeat.set(72, 72);
@@ -216,9 +216,23 @@ export function buildField(): WorldBuild {
     opacity: 0.55,
     depthWrite: false,
   });
-  group.add(makeRiverRibbon(5.05, 0.03, sandMat));
-  group.add(makeRiverRibbon(4.15, 0.036, bankMat));
-  group.add(makeRiverRibbon(3.38, 0.042, foamMat));
+  group.add(makeRiverRibbon(5.35, 0.028, sandMat));
+  group.add(makeRiverRibbon(4.35, 0.034, bankMat));
+  group.add(makeRiverRibbon(3.42, 0.04, foamMat));
+  const pebbleGeo = new THREE.DodecahedronGeometry(0.12, 0);
+  const pebbles = new THREE.InstancedMesh(pebbleGeo, new THREE.MeshStandardMaterial({ color: 0xb7aa98, roughness: 0.92 }), 80);
+  const pebbleDummy = new THREE.Object3D();
+  const pebbleSamples = sampleRiver(40);
+  for (let i = 0; i < 80; i += 1) {
+    const sample = pebbleSamples[i % pebbleSamples.length];
+    const side = i < 40 ? 4.7 : -4.7;
+    pebbleDummy.position.set((sample?.x ?? 0) + (sample?.nx ?? 0) * side, 0.06, (sample?.z ?? 48) + (sample?.nz ?? 1) * side);
+    pebbleDummy.rotation.set(i, i * 0.4, 0);
+    pebbleDummy.scale.setScalar(0.7 + (i % 4) * 0.15);
+    pebbleDummy.updateMatrix();
+    pebbles.setMatrixAt(i, pebbleDummy.matrix);
+  }
+  group.add(pebbles);
   const river = makeRiverRibbon(3.15, 0.048, riverMat);
   group.add(river);
   const fordAt = fordCenter();
@@ -323,7 +337,7 @@ export function buildField(): WorldBuild {
   bridge.add(moss);
   group.add(bridge);
 
-  const pond = new THREE.Mesh(new THREE.CircleGeometry(5.4, 32), pondMat);
+  const pond = new THREE.Mesh(new THREE.CircleGeometry(5.4, 48), pondMat);
   pond.rotation.x = -Math.PI / 2;
   pond.position.set(16.5, 0.05, 64);
   group.add(pond);

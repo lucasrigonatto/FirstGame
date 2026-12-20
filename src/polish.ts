@@ -42,36 +42,57 @@ export function contactDisc(radius: number, strength = 0.42): THREE.Mesh {
   return mesh;
 }
 
-export function createWaterMaterial(flowX: number, flowZ: number): THREE.ShaderMaterial {
+export function createWaterMaterial(flowX: number, flowZ: number, pond = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     uniforms: {
       uTime: { value: 0 },
       uFlow: { value: new THREE.Vector2(flowX, flowZ) },
+      uPond: { value: pond ? 1 : 0 },
     },
     vertexShader: `
+      uniform float uTime;
       varying vec2 vUv;
+      varying vec3 vWorld;
+      varying vec3 vView;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec3 pos = position;
+        float wave = sin(pos.x * 0.42 + uTime * 0.55) * 0.028 + cos(pos.z * 0.5 + uTime * 0.4) * 0.02;
+        pos.y += wave;
+        vec4 world = modelMatrix * vec4(pos, 1.0);
+        vWorld = world.xyz;
+        vView = cameraPosition - world.xyz;
+        gl_Position = projectionMatrix * viewMatrix * world;
       }
     `,
     fragmentShader: `
       uniform float uTime;
       uniform vec2 uFlow;
+      uniform float uPond;
       varying vec2 vUv;
+      varying vec3 vWorld;
+      varying vec3 vView;
       void main() {
-        vec2 uv = vUv * vec2(10.0, 3.0) + uFlow * uTime;
-        float wave = sin(uv.x * 8.0 + sin(uv.y * 5.0 + uTime * 0.45)) * 0.5 + 0.5;
-        float stripe = sin((uv.x + uv.y) * 14.0 - uTime * 0.7) * 0.5 + 0.5;
-        float spark = step(0.975, fract(sin(dot(floor(uv * 18.0), vec2(12.9898, 78.233))) * 43758.5453 + uTime * 0.8));
-        vec3 deep = vec3(0.16, 0.46, 0.66);
-        vec3 light = vec3(0.42, 0.76, 0.86);
-        vec3 color = mix(deep, light, wave * 0.45 + stripe * 0.25);
-        float band = sin(vUv.y * 18.0 + uTime * 0.35 + wave) * 0.5 + 0.5;
-        color = mix(color, vec3(0.78, 0.92, 0.96), band * 0.16);
-        color += spark * 0.42;
-        gl_FragColor = vec4(color, 0.9);
+        float depth = uPond > 0.5
+          ? clamp(1.0 - length(vUv - vec2(0.5)) * 1.85, 0.0, 1.0)
+          : clamp(1.0 - abs(vUv.y - 0.5) * 2.0, 0.0, 1.0);
+        vec2 flowUv = vWorld.xz * 0.18 + uFlow * uTime * 0.55;
+        float waveA = sin(flowUv.x * 6.0 + sin(flowUv.y * 4.2 + uTime * 0.35)) * 0.5 + 0.5;
+        float waveB = sin((flowUv.x * 1.4 + flowUv.y) * 5.0 - uTime * 0.28) * 0.5 + 0.5;
+        float streak = sin((vWorld.x * uFlow.x + vWorld.z * uFlow.y) * 1.8 - uTime * 0.7) * 0.5 + 0.5;
+        vec3 shallow = vec3(0.52, 0.70, 0.58);
+        vec3 deep = vec3(0.07, 0.30, 0.40);
+        vec3 color = mix(shallow, deep, smoothstep(0.12, 0.88, depth));
+        color = mix(color, color + vec3(0.08, 0.10, 0.08), waveA * 0.35 + waveB * 0.2);
+        color = mix(color, vec3(0.78, 0.90, 0.92), streak * 0.035 * depth);
+        float fresnel = pow(1.0 - clamp(dot(normalize(vView), vec3(0.0, 1.0, 0.0)), 0.0, 1.0), 2.4);
+        color = mix(color, vec3(0.62, 0.78, 0.88), fresnel * 0.42);
+        float glint = pow(max(0.0, sin(flowUv.x * 18.0 + flowUv.y * 11.0 + uTime * 0.9)), 18.0);
+        color += glint * 0.28;
+        float foam = smoothstep(0.22, 0.0, depth) * (0.35 + waveB * 0.25);
+        color = mix(color, vec3(0.86, 0.93, 0.94), foam);
+        gl_FragColor = vec4(color, 0.88);
       }
     `,
   });

@@ -119,7 +119,7 @@ export function makeRiverRibbon(
   material: THREE.Material,
   offset = 0,
 ): THREE.Mesh {
-  const samples = sampleRiver(72);
+  const samples = sampleRiver(220);
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
