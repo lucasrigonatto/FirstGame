@@ -6,32 +6,30 @@ Read `docs/REPORT-FOR-APPA.md`.
 
 ## Current phase
 
-**Phase 8 in progress — Parts A and B done**
+**Phase 8 in progress — Parts A through C done**
 
 No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
 - Part A `199bce5`: one road-aligned bridge, stone ford.
-- Part B: slower shader water with depth color, fresnel tint, glints, soft bank foam, smoother 220-sample banks, pebbles, and the same treatment on the pond.
+- Part B `c4b5db1`: fluid river and pond water.
+- Part C: Murklets, wolves, and rabbits cannot enter river or pond. A chase across water aims for the ford or bridge. Murklet homes that sat in the channel were moved.
 
 ## Part commits
 
 - Phase 8 A `199bce5`
-- Phase 8 B this commit
-
-## Performance
-
-- Riverbend sample: FPS 152, draws 336.
+- Phase 8 B `c4b5db1`
+- Phase 8 C this commit
 
 ## Acceptance notes
 
-- Screenshot: `docs/screenshots/phase-8-river.png`.
-- Renderer antialias remains on.
+- Kited from the north field to 0, 61.9 on the south bank. `murklet-0` stayed at -8.4, 35.2. No living enemy reported `water: true`.
 
 ## Not verified in a real browser
 
-- Parts C through I are not started.
+- A wolf chase across the river was not staged.
+- Parts D through I are not started.
 
 ## Notes for Appa
 

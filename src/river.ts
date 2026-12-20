@@ -70,6 +70,93 @@ export function riverPointAtX(x: number): RiverSample {
   return best;
 }
 
+export function isOnCrossing(x: number, z: number): boolean {
+  const ford = fordCenter();
+  if (Math.abs(x - ford.x) < 2.8 && Math.abs(z - ford.z) < 5.8) {
+    return true;
+  }
+  const ends = bridgeDeckEnds();
+  return Math.abs(x - BRIDGE_X) < BRIDGE_ROAD_WIDTH / 2 + 0.2 && z > ends.north - 0.4 && z < ends.south + 0.4;
+}
+
+export function isWater(x: number, z: number): boolean {
+  if (isOnCrossing(x, z)) {
+    return false;
+  }
+  if (distToRiver(x, z) < RIVER_HALF + 0.15) {
+    return true;
+  }
+  return Math.hypot(x - 16.5, z - 64) < 5.45;
+}
+
+export function riverSide(x: number, z: number): number {
+  const samples = sampleRiver(48);
+  let best = samples[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const sample of samples) {
+    const dist = Math.hypot(sample.x - x, sample.z - z);
+    if (dist < bestDist) {
+      best = sample;
+      bestDist = dist;
+    }
+  }
+  if (!best) {
+    return 0;
+  }
+  return Math.sign((x - best.x) * best.nx + (z - best.z) * best.nz) || 0;
+}
+
+export function dryChaseTarget(fromX: number, fromZ: number, toX: number, toZ: number): { x: number; z: number } {
+  if (isOnCrossing(fromX, fromZ) || isOnCrossing(toX, toZ) || riverSide(fromX, fromZ) === riverSide(toX, toZ)) {
+    return { x: toX, z: toZ };
+  }
+  const ford = fordCenter();
+  const bridge = bridgeCenter();
+  const fordDist = Math.hypot(fromX - ford.x, fromZ - ford.z) + Math.hypot(toX - ford.x, toZ - ford.z);
+  const bridgeDist = Math.hypot(fromX - bridge.x, fromZ - bridge.z) + Math.hypot(toX - bridge.x, toZ - bridge.z);
+  return fordDist < bridgeDist ? { x: ford.x, z: ford.z } : { x: BRIDGE_X, z: bridge.z };
+}
+
+export function pushOutOfWater(x: number, z: number): { x: number; z: number } {
+  if (!isWater(x, z)) {
+    return { x, z };
+  }
+  const samples = sampleRiver(48);
+  let best = samples[0];
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const sample of samples) {
+    const dist = Math.hypot(sample.x - x, sample.z - z);
+    if (dist < bestDist) {
+      best = sample;
+      bestDist = dist;
+    }
+  }
+  if (best && distToRiver(x, z) < RIVER_HALF + 0.4) {
+    const side = riverSide(x, z) || 1;
+    return {
+      x: best.x + best.nx * side * (RIVER_HALF + 0.7),
+      z: best.z + best.nz * side * (RIVER_HALF + 0.7),
+    };
+  }
+  const dx = x - 16.5;
+  const dz = z - 64;
+  const dist = Math.hypot(dx, dz) || 1;
+  return { x: 16.5 + (dx / dist) * 5.8, z: 64 + (dz / dist) * 5.8 };
+}
+
+export function keepDry(fromX: number, fromZ: number, toX: number, toZ: number): { x: number; z: number } {
+  if (!isWater(toX, toZ)) {
+    return { x: toX, z: toZ };
+  }
+  if (!isWater(toX, fromZ)) {
+    return { x: toX, z: fromZ };
+  }
+  if (!isWater(fromX, toZ)) {
+    return { x: fromX, z: toZ };
+  }
+  return { x: fromX, z: fromZ };
+}
+
 export function distToRiver(x: number, z: number): number {
   const samples = sampleRiver(64);
   let best = Number.POSITIVE_INFINITY;

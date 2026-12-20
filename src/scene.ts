@@ -22,7 +22,7 @@ import type { Obstacle } from "./world.ts";
 import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
-import { distToRiver } from "./river.ts";
+import { distToRiver, isWater, pushOutOfWater } from "./river.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { createLootField } from "./loot.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
@@ -78,6 +78,7 @@ type DebugApi = {
     weaponPlus: () => number;
     openEnhance: () => void;
     die: () => void;
+    foes: () => Array<{ id: string; name: string; x: number; z: number; water: boolean }>;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -1697,6 +1698,13 @@ export function startGame(root: HTMLElement): void {
       const line = deathPanel.querySelector("p");
       if (line) line.textContent = `You died to ${deathKiller}`;
     },
+    foes: () => enemies.filter((enemy) => enemy.alive).map((enemy) => ({
+      id: enemy.id,
+      name: enemy.name,
+      x: enemy.group.position.x,
+      z: enemy.group.position.z,
+      water: isWater(enemy.group.position.x, enemy.group.position.z),
+    })),
     wolves: () => enemies.filter((enemy) => enemy.name.includes("Wolf")).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
@@ -1821,6 +1829,11 @@ export function startGame(root: HTMLElement): void {
         continue;
       }
       enemy.update(time, dt, { x: player.position.x, z: player.position.z }, time);
+      if (enemy.alive) {
+        const dry = pushOutOfWater(enemy.group.position.x, enemy.group.position.z);
+        enemy.group.position.x = dry.x;
+        enemy.group.position.z = dry.z;
+      }
       const item = registry.get(enemy.id);
       if (item) {
         item.hp = enemy.hp;
@@ -2152,6 +2165,13 @@ export function startGame(root: HTMLElement): void {
 
     life.update(time, dt);
     scareRabbits(life, player.position.x, player.position.z);
+    life.group.children.forEach((child) => {
+      if (child.userData.home) {
+        const dry = pushOutOfWater(child.position.x, child.position.z);
+        child.position.x = dry.x;
+        child.position.z = dry.z;
+      }
+    });
     hemi.intensity = zoneAt(player.position.x, player.position.z) === "wolf-den" ? 0.42 : 0.92;
     const zone = zoneAt(player.position.x, player.position.z);
     if (zone !== currentZone) {

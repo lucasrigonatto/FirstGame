@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { createNameTag } from "./nametag.ts";
 import { TOWN_HALF } from "./world.ts";
+import { dryChaseTarget, keepDry } from "./river.ts";
 
 export type EnemyActor = {
   id: string;
@@ -21,10 +22,10 @@ export type EnemyActor = {
 const SPAWNS: Array<[number, number]> = [
   [-8, 32],
   [8, 34],
-  [-12, 40],
-  [10, 42],
-  [-6, 58],
-  [8, 70],
+  [-12, 38],
+  [10, 36],
+  [-6, 62],
+  [8, 72],
 ];
 
 export function createMurklets(): EnemyActor[] {
@@ -81,8 +82,9 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
       const dx = x - group.position.x;
       const dz = z - group.position.z;
       const dist = Math.hypot(dx, dz) || 1;
-      group.position.x += (dx / dist) * 0.35;
-      group.position.z += (dz / dist) * 0.35;
+      const next = keepDry(group.position.x, group.position.z, group.position.x + (dx / dist) * 0.35, group.position.z + (dz / dist) * 0.35);
+      group.position.x = next.x;
+      group.position.z = next.z;
     },
     hurt: (amount, now) => {
       if (!actor.alive) {
@@ -143,12 +145,14 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
       if (now < actor.rootedUntil) {
         return;
       }
-      const dx = player.x - group.position.x;
-      const dz = player.z - group.position.z;
+      const chase = dryChaseTarget(group.position.x, group.position.z, player.x, player.z);
+      const dx = chase.x - group.position.x;
+      const dz = chase.z - group.position.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 7 && dist > 0.9) {
-        group.position.x += (dx / dist) * 2.4 * dt;
-        group.position.z += (dz / dist) * 2.4 * dt;
+        const next = keepDry(group.position.x, group.position.z, group.position.x + (dx / dist) * 2.4 * dt, group.position.z + (dz / dist) * 2.4 * dt);
+        group.position.x = next.x;
+        group.position.z = next.z;
       } else if (dist >= 7) {
         wanderAngle += dt * 0.7;
         group.position.x = actor.home.x + Math.cos(wanderAngle) * 1.6;
@@ -266,8 +270,9 @@ function createWolf(index: number, x: number, z: number, alpha: boolean, pack: W
       const dx = tx - group.position.x;
       const dz = tz - group.position.z;
       const dist = Math.hypot(dx, dz) || 1;
-      group.position.x += (dx / dist) * 0.45;
-      group.position.z += (dz / dist) * 0.45;
+      const next = keepDry(group.position.x, group.position.z, group.position.x + (dx / dist) * 0.45, group.position.z + (dz / dist) * 0.45);
+      group.position.x = next.x;
+      group.position.z = next.z;
     },
     hurt: (amount, now) => {
       if (!actor.alive) return false;
@@ -317,8 +322,9 @@ function createWolf(index: number, x: number, z: number, alpha: boolean, pack: W
       });
       tail.rotation.y = Math.sin(time * 4) * 0.3;
       if (now < actor.rootedUntil) return;
-      const dx = player.x - group.position.x;
-      const dz = player.z - group.position.z;
+      const chase = dryChaseTarget(group.position.x, group.position.z, player.x, player.z);
+      const dx = chase.x - group.position.x;
+      const dz = chase.z - group.position.z;
       const dist = Math.hypot(dx, dz);
       const fromDen = Math.hypot(group.position.x - DEN.x, group.position.z - DEN.z);
       const playerFromDen = Math.hypot(player.x - DEN.x, player.z - DEN.z);
@@ -334,8 +340,9 @@ function createWolf(index: number, x: number, z: number, alpha: boolean, pack: W
         const hz = actor.home.z - group.position.z;
         const homeDist = Math.hypot(hx, hz);
         if (homeDist > 0.4) {
-          group.position.x += (hx / homeDist) * 3.6 * dt;
-          group.position.z += (hz / homeDist) * 3.6 * dt;
+          const next = keepDry(group.position.x, group.position.z, group.position.x + (hx / homeDist) * 3.6 * dt, group.position.z + (hz / homeDist) * 3.6 * dt);
+          group.position.x = next.x;
+          group.position.z = next.z;
           group.rotation.y = Math.atan2(hx, hz);
         } else {
           returning = false;
@@ -361,8 +368,9 @@ function createWolf(index: number, x: number, z: number, alpha: boolean, pack: W
         head.rotation.x = 0;
         (howlRing.material as THREE.MeshBasicMaterial).opacity = 0;
         if (dist > 1.15) {
-          group.position.x += (dx / dist) * 3.4 * dt;
-          group.position.z += (dz / dist) * 3.4 * dt;
+          const next = keepDry(group.position.x, group.position.z, group.position.x + (dx / dist) * 3.4 * dt, group.position.z + (dz / dist) * 3.4 * dt);
+          group.position.x = next.x;
+          group.position.z = next.z;
           group.rotation.y = Math.atan2(dx, dz);
         }
       } else {

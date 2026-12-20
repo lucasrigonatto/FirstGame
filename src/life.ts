@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { WorldBuild } from "./world.ts";
+import { keepDry } from "./river.ts";
 
 function std(color: number): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.8 });
@@ -130,8 +131,9 @@ export function scareRabbits(life: WorldBuild, playerX: number, playerZ: number)
     const dz = child.position.z - playerZ;
     const dist = Math.hypot(dx, dz);
     if (dist < 5 && dist > 0.01) {
-      child.position.x += (dx / dist) * 0.08;
-      child.position.z += (dz / dist) * 0.08;
+      const next = keepDry(child.position.x, child.position.z, child.position.x + (dx / dist) * 0.08, child.position.z + (dz / dist) * 0.08);
+      child.position.x = next.x;
+      child.position.z = next.z;
     }
   });
 }
