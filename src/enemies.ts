@@ -168,13 +168,13 @@ function createMurklet(index: number, x: number, z: number): EnemyActor {
 }
 
 const WOLF_SPAWNS: Array<[number, number, boolean]> = [
-  [4, 192, false],
-  [12, 194, false],
-  [6, 200, false],
-  [13, 204, false],
-  [3, 208, false],
-  [10, 210, false],
-  [8, 218, true],
+  [5.2, 193, false],
+  [11.6, 198, false],
+  [4.4, 204, false],
+  [12.4, 207, false],
+  [6.2, 211, false],
+  [10.4, 213, false],
+  [8.4, 219, true],
 ];
 
 const DEN = { x: 8, z: 206 };
@@ -209,6 +209,14 @@ function createWolf(index: number, x: number, z: number, alpha: boolean, pack: W
   body.castShadow = true;
   const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.32, 0.42), fur);
   head.position.set(0, 0.62, 0.7);
+  if (alpha) {
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffd27a, emissive: 0xffb347, emissiveIntensity: 1.4 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), eyeMat);
+    const eyeR = eyeL.clone();
+    eyeL.position.set(-0.1, 0.66, 0.9);
+    eyeR.position.set(0.1, 0.66, 0.9);
+    group.add(eyeL, eyeR);
+  }
   const earL = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.18, 5), fur);
   earL.position.set(-0.12, 0.84, 0.68);
   const earR = earL.clone();
