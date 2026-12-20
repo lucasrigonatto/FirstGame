@@ -4,6 +4,9 @@ import type { Obstacle } from "./world.ts";
 export const RIVER_HALF = 3.15;
 export const FORD_HALF = 3.3;
 export const BRIDGE_HALF = 3.5;
+export const BRIDGE_X = 14;
+export const BRIDGE_ROAD_WIDTH = 4.6;
+export const BRIDGE_DECK_LENGTH = 11.6;
 
 const CURVE = new THREE.CatmullRomCurve3(
   [
@@ -80,7 +83,15 @@ export function distToRiver(x: number, z: number): number {
 }
 
 export function bridgeCenter(): RiverSample {
-  return riverPointAtX(14);
+  return riverPointAtX(BRIDGE_X);
+}
+
+export function bridgeDeckEnds(): { north: number; south: number } {
+  const center = bridgeCenter();
+  return {
+    north: center.z - BRIDGE_DECK_LENGTH / 2,
+    south: center.z + BRIDGE_DECK_LENGTH / 2,
+  };
 }
 
 export function fordCenter(): RiverSample {

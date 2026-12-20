@@ -6,59 +6,29 @@ Read `docs/REPORT-FOR-APPA.md`.
 
 ## Current phase
 
-**Phase 7 complete — Appa improvements and report**
+**Phase 8 in progress — Part A bridge alignment done**
 
-Stopped here. No quests, no day/night, no sound, no multiplayer.
+No quests, no day/night, no sound, no multiplayer.
 
 ## What was just done
 
-- Parts A through G landed on `main`.
-- Part H wrote `docs/REPORT-FOR-APPA.md` with verified and unverified notes.
+- Part A: one stone bridge on the x=14 road. Deck width matches the road. North and south road segments meet the deck. The ford is sand and stepping stones, not a second wooden crossing.
 
 ## Part commits
 
-- Phase 7 A `6b3e177` town performance
-- Phase 7 B `33d8eb8` river bend
-- Phase 7 C `1989bd1` wolf fairness
-- Phase 7 D `1d2a619` ground loot
-- Phase 7 E `305dfd1` bank
-- Phase 7 F `989834f` economy and enhancement
-- Phase 7 G `ad16fac` quality of life
-- Phase 7 H this commit
-
-## Performance
-
-- Before Part A, town plaza: FPS 102, draws 861.
-- After Part A, town plaza: FPS 148, draws 333.
-- Final sweep, town plaza: FPS 141, draws 340, path 0.9ms.
-- Town to far bank path: 2.7ms.
+- Phase 8 A this commit
 
 ## Acceptance notes
 
-- Screenshots: `docs/screenshots/phase-7-plaza.png`, `phase-7-riverbend.png`, `phase-7-bank.png`.
-- Yellow route line still drew.
-- See the Appa report for the full verified / not verified list.
+- Walked the bridge approach at 13.8, 41.9, then crossed to 13.4, 69.4.
+- Screenshot: `docs/screenshots/phase-8-bridge.png`.
 
 ## Not verified in a real browser
 
-- Fresh level 1-3 wolf fight.
-- Loot despawn and inventory-full pickup.
-- Iron tool stopwatch.
-- Enhancement failure.
-- Reset save.
-
-## Known bugs / limits
-
-- River banks are a little angular at the tightest bend.
-- After a pulled wolf dies, the next nearest wolf can walk out.
-- No quests.
-
-## Questions for Appa
-
-- See `docs/REPORT-FOR-APPA.md`.
+- Parts B through I are not started.
 
 ## Notes for Appa
 
 - Game language is English only.
 - Yellow route line stays.
-- Read `docs/REPORT-FOR-APPA.md`.
+- Read `docs/REPORT-FOR-APPA.md` at the end of the phase.

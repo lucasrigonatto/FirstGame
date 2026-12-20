@@ -5,7 +5,11 @@ import { makeGrassTexture } from "./textures.ts";
 import type { Obstacle, WorldBuild } from "./world.ts";
 import { FIELD_OAKS, FIELD_PINES } from "./gathering.ts";
 import {
+  BRIDGE_DECK_LENGTH,
+  BRIDGE_ROAD_WIDTH,
+  BRIDGE_X,
   bridgeCenter,
+  bridgeDeckEnds,
   distToRiver,
   fordCenter,
   makeRiverRibbon,
@@ -165,16 +169,26 @@ export function buildField(): WorldBuild {
     road.receiveShadow = true;
     group.add(road);
   };
-  addRoad(0, 62, 5.4, 56);
-  addRoad(14, 62, 4.6, 28);
+  const fordAtRoad = fordCenter();
+  const fordGap = 5.6;
+  const northFordEnd = fordAtRoad.z - fordGap;
+  const southFordEnd = fordAtRoad.z + fordGap;
+  addRoad(0, (34 + northFordEnd) / 2, 5.4, Math.max(2, northFordEnd - 34));
+  addRoad(0, (southFordEnd + 90) / 2, 5.4, Math.max(2, 90 - southFordEnd));
+  const deckEnds = bridgeDeckEnds();
+  addRoad(BRIDGE_X, (34 + deckEnds.north) / 2, BRIDGE_ROAD_WIDTH, Math.max(2, deckEnds.north - 34));
+  addRoad(BRIDGE_X, (deckEnds.south + 78) / 2, BRIDGE_ROAD_WIDTH, Math.max(2, 78 - deckEnds.south));
   addRoad(-52, 0, 36, 4.6);
   addRoad(0, -70, 4.6, 70);
   addRoad(0, 110, 5.2, 48);
   const edgeMat = new THREE.MeshStandardMaterial({ color: 0x6f675f, roughness: 0.9 });
   for (const x of [-2.9, 2.9]) {
-    const edge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 56), edgeMat);
-    edge.position.set(x, 0.06, 62);
-    group.add(edge);
+    const northEdge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, Math.max(2, northFordEnd - 34)), edgeMat);
+    northEdge.position.set(x, 0.06, (34 + northFordEnd) / 2);
+    group.add(northEdge);
+    const southEdge = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, Math.max(2, 90 - southFordEnd)), edgeMat);
+    southEdge.position.set(x, 0.06, (southFordEnd + 90) / 2);
+    group.add(southEdge);
   }
   const sign = (x: number, z: number, label: string): void => {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.8, 6), new THREE.MeshStandardMaterial({ color: 0x6b4226 }));
@@ -185,7 +199,7 @@ export function buildField(): WorldBuild {
     group.add(tag);
   };
   sign(4.2, 38, "South Fields");
-  sign(16.8, 42, "Bridge");
+  sign(17.2, 40.5, "Bridge");
   sign(-38, 3.2, "West Cliffs");
   sign(3.2, -40, "North Mountains");
   for (const z of [40, 70, 100]) {
@@ -209,17 +223,17 @@ export function buildField(): WorldBuild {
   group.add(river);
   const fordAt = fordCenter();
   const ford = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.2, 6.4),
-    new THREE.MeshStandardMaterial({ color: 0xc2b39a, roughness: 0.85 }),
+    new THREE.PlaneGeometry(5.4, 7.2),
+    new THREE.MeshStandardMaterial({ color: 0xcbb892, roughness: 0.9 }),
   );
   ford.rotation.x = -Math.PI / 2;
-  ford.position.set(fordAt.x, 0.055, fordAt.z);
+  ford.position.set(fordAt.x, 0.05, fordAt.z);
   ford.receiveShadow = true;
   group.add(ford);
-  for (const side of [-2.4, 2.4]) {
-    const fordFoam = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 5.6), foamMat);
+  for (const side of [-2.5, 2.5]) {
+    const fordFoam = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 6.2), foamMat);
     fordFoam.rotation.x = -Math.PI / 2;
-    fordFoam.position.set(fordAt.x + side, 0.07, fordAt.z);
+    fordFoam.position.set(fordAt.x + side, 0.062, fordAt.z);
     group.add(fordFoam);
   }
   const lilyGeo = new THREE.CircleGeometry(0.28, 8);
@@ -249,9 +263,10 @@ export function buildField(): WorldBuild {
     reeds.setMatrixAt(i, reedDummy.matrix);
   }
   group.add(reeds);
-  for (let i = 0; i < 5; i += 1) {
-    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.16, 7), new THREE.MeshStandardMaterial({ color: 0x9a9186, roughness: 0.9 }));
-    step.position.set(fordAt.x - 1.4 + i * 0.7, 0.08, fordAt.z - 0.8 + (i % 2) * 0.8);
+  const stepMat = new THREE.MeshStandardMaterial({ color: 0x9a9186, roughness: 0.9 });
+  for (let i = 0; i < 7; i += 1) {
+    const step = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.14, 7), stepMat);
+    step.position.set(fordAt.x - 1.5 + (i % 3) * 1.4, 0.07, fordAt.z - 2.2 + i * 0.75);
     group.add(step);
   }
   const fishShadow = new THREE.MeshStandardMaterial({ color: 0x1d4f66, transparent: true, opacity: 0.45, roughness: 0.4 });
@@ -277,22 +292,23 @@ export function buildField(): WorldBuild {
 
   const bridgeAt = bridgeCenter();
   const bridge = new THREE.Group();
-  bridge.position.set(bridgeAt.x, 0, bridgeAt.z);
+  bridge.position.set(BRIDGE_X, 0, bridgeAt.z);
   const stone = new THREE.MeshStandardMaterial({ color: 0xb7aa98, roughness: 0.86 });
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 10.4), stone);
-  deck.position.y = 0.42;
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_ROAD_WIDTH, 0.22, BRIDGE_DECK_LENGTH), stone);
+  deck.position.y = 0.16;
   deck.receiveShadow = true;
   deck.castShadow = true;
   bridge.add(deck);
-  for (const x of [-2.5, 2.5]) {
-    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.7, 10.4), stone);
-    parapet.position.set(x, 0.85, 0);
+  const railX = BRIDGE_ROAD_WIDTH / 2 - 0.12;
+  for (const x of [-railX, railX]) {
+    const parapet = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, BRIDGE_DECK_LENGTH), stone);
+    parapet.position.set(x, 0.52, 0);
     parapet.castShadow = true;
     bridge.add(parapet);
   }
-  for (const z of [-2.2, 2.2]) {
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.46, 1.3, 8), stone);
-    pillar.position.set(0, 0.2, z);
+  for (const z of [-2.4, 2.4]) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 1.15, 8), stone);
+    pillar.position.set(0, 0.12, z);
     bridge.add(pillar);
     const foam = new THREE.Mesh(
       new THREE.RingGeometry(0.5, 0.85, 12),
@@ -302,8 +318,8 @@ export function buildField(): WorldBuild {
     foam.position.set(0, 0.08, z);
     bridge.add(foam);
   }
-  const moss = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.08, 0.3), new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.9 }));
-  moss.position.set(0, 0.12, 3.9);
+  const moss = new THREE.Mesh(new THREE.BoxGeometry(BRIDGE_ROAD_WIDTH - 0.3, 0.06, 0.28), new THREE.MeshStandardMaterial({ color: 0x4f7a3a, roughness: 0.9 }));
+  moss.position.set(0, 0.28, BRIDGE_DECK_LENGTH / 2 - 0.3);
   bridge.add(moss);
   group.add(bridge);
 
