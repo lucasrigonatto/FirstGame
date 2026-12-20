@@ -1,6 +1,7 @@
 import { TOWN_NPCS } from "./npc.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
 import { sampleRiver } from "./river.ts";
+import { heightAt } from "./terrain.ts";
 import { SKILL_DEFS, xpProgress, type GameState } from "./game-state.ts";
 import { HOTBAR_SKILLS } from "./hotbar.ts";
 import {
@@ -158,8 +159,14 @@ export function createUi(root: HTMLElement, state: GameState): UiHandle {
     ctx.fill();
     ctx.fillStyle = "#6f675f";
     ctx.fillRect(toX(-43.4), toY(55), Math.max(2, toX(-40.6) - toX(-43.4)), Math.max(3, toY(69) - toY(55)));
-    ctx.fillStyle = "#8a847c";
-    ctx.fillRect(toX(-160), toY(150), toX(160) - toX(-160), Math.max(4, toY(250) - toY(150)));
+    for (let mz = 120; mz <= 250; mz += 8) {
+      for (let mx = -80; mx <= 80; mx += 8) {
+        const h = heightAt(mx, mz);
+        const shade = Math.min(220, 90 + h * 8);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 8}, ${shade - 18})`;
+        ctx.fillRect(toX(mx), toY(mz), Math.max(2, toX(mx + 8) - toX(mx)), Math.max(2, toY(mz + 8) - toY(mz)));
+      }
+    }
     ctx.fillStyle = "#2a2118";
     ctx.beginPath();
     ctx.arc(toX(8), toY(198), 3, 0, Math.PI * 2);

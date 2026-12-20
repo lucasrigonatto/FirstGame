@@ -1,4 +1,5 @@
 import { WORLD_BOUNDS, type Obstacle } from "./world.ts";
+import { tooSteep } from "./terrain.ts";
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -41,6 +42,9 @@ export function blocked(
     z < WORLD_BOUNDS.minZ + radius ||
     z > WORLD_BOUNDS.maxZ - radius
   ) {
+    return true;
+  }
+  if (tooSteep(x, z)) {
     return true;
   }
   for (const obstacle of obstacles) {

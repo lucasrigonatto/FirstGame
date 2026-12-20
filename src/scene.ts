@@ -23,6 +23,7 @@ import { createVfx } from "./vfx.ts";
 import { createSky } from "./polish.ts";
 import { ZONE_NAMES, zoneAt } from "./zones.ts";
 import { distToRiver, isWater, pushOutOfWater } from "./river.ts";
+import { heightAt } from "./terrain.ts";
 import { createFishSpotVisual, createFishingRig, type FishSpotVisual } from "./fishing.ts";
 import { createLootField } from "./loot.ts";
 import { RECIPES, recipeById, type RecipeId } from "./craft.ts";
@@ -79,6 +80,7 @@ type DebugApi = {
     openEnhance: () => void;
     die: () => void;
     foes: () => Array<{ id: string; name: string; x: number; z: number; water: boolean }>;
+    height: () => number;
 };
 
 export function startGame(root: HTMLElement): void {
@@ -220,7 +222,7 @@ export function startGame(root: HTMLElement): void {
   }
 
   const player = createPlayer();
-  player.position.set(state.x, 0, state.z);
+  player.position.set(state.x, heightAt(state.x, state.z), state.z);
   scene.add(player.group);
 
   const obstacles: Obstacle[] = [...town.obstacles, ...field.obstacles, ...mountains.obstacles, ...life.obstacles];
@@ -1698,6 +1700,7 @@ export function startGame(root: HTMLElement): void {
       const line = deathPanel.querySelector("p");
       if (line) line.textContent = `You died to ${deathKiller}`;
     },
+    height: () => player.position.y,
     foes: () => enemies.filter((enemy) => enemy.alive).map((enemy) => ({
       id: enemy.id,
       name: enemy.name,
@@ -1782,6 +1785,7 @@ export function startGame(root: HTMLElement): void {
     if (!dead) {
       player.update(dt, keys, camera, obstacles);
     }
+    player.position.y = heightAt(player.position.x, player.position.z);
     if (Math.hypot(player.position.x, player.position.z) < 70) {
       town.update(time, dt);
     }
@@ -1833,6 +1837,7 @@ export function startGame(root: HTMLElement): void {
         const dry = pushOutOfWater(enemy.group.position.x, enemy.group.position.z);
         enemy.group.position.x = dry.x;
         enemy.group.position.z = dry.z;
+        enemy.group.position.y = heightAt(enemy.group.position.x, enemy.group.position.z);
       }
       const item = registry.get(enemy.id);
       if (item) {
@@ -2185,9 +2190,9 @@ export function startGame(root: HTMLElement): void {
       zoneBannerUntil = 0;
     }
     sun.position.set(player.position.x + 28, 42, player.position.z + 18);
-    sun.target.position.set(player.position.x, 0, player.position.z);
+    sun.target.position.set(player.position.x, player.position.y, player.position.z);
     sun.target.updateMatrixWorld();
-    follow.set(player.position.x, 1.1, player.position.z);
+    follow.set(player.position.x, 1.1 + player.position.y, player.position.z);
     look.lerp(follow, 1 - Math.exp(-6 * dt));
 
     offset.set(
